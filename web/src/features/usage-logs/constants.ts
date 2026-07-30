@@ -68,6 +68,11 @@ export const LOG_TYPE_ENUM = {
  */
 export const LOG_TYPE_ALL_VALUE = '0' as const
 
+export const UPSTREAM_STATUS = {
+  USING: 'using',
+  ENDED: 'ended',
+} as const
+
 // ============================================================================
 // Time Range Presets
 // ============================================================================
@@ -221,6 +226,11 @@ export const TASK_PLATFORMS = {
 export interface StatusMapping {
   label: string
   variant: StatusBadgeProps['variant']
+}
+
+export const UPSTREAM_STATUS_MAPPINGS: Record<string, StatusMapping> = {
+  [UPSTREAM_STATUS.USING]: { label: 'In Use', variant: 'blue' },
+  [UPSTREAM_STATUS.ENDED]: { label: 'Ended', variant: 'neutral' },
 }
 
 /**

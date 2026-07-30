@@ -4193,6 +4193,78 @@
         ]
       }
     },
+    "/api/log/active": {
+      "get": {
+        "summary": "获取正在调用上游的请求",
+        "deprecated": false,
+        "description": "👨‍💼 需要管理员权限（Admin）。返回当前节点正在调用上游的请求。",
+        "tags": [
+          "日志"
+        ],
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "最多返回的实时请求数",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "Combination343": []
+          },
+          {
+            "Combination1243": []
+          }
+        ]
+      }
+    },
+    "/api/log/self/active": {
+      "get": {
+        "summary": "获取个人正在调用上游的请求",
+        "deprecated": false,
+        "description": "🔐 需要登录（User权限）。仅返回当前用户在当前节点的实时请求。",
+        "tags": [
+          "日志"
+        ],
+        "parameters": [
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "最多返回的实时请求数",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "headers": {}
+          }
+        },
+        "security": [
+          {
+            "Combination343": []
+          },
+          {
+            "Combination1243": []
+          }
+        ]
+      }
+    },
     "/api/system-task/log-cleanup": {
       "post": {
         "summary": "创建日志清理任务",
@@ -5327,6 +5399,14 @@
           },
           "created_at": {
             "type": "integer"
+          },
+          "upstream_status": {
+            "type": "string",
+            "enum": [
+              "using",
+              "ended"
+            ],
+            "description": "上游调用状态；实时请求为 using，已落库的消费或错误日志为 ended"
           }
         }
       },

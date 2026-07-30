@@ -328,6 +328,15 @@ export interface GetLogsResponse {
   }
 }
 
+export interface GetActiveLogsResponse {
+  success: boolean
+  message?: string
+  data?: {
+    items: UsageLog[]
+    completed_version: string
+  }
+}
+
 export interface GetLogStatsParams {
   type?: number
   username?: string
