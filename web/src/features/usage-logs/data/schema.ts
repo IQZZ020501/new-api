@@ -45,7 +45,6 @@ export const usageLogSchema = z.object({
   other: z.string().default(''),
   request_id: z.string().default(''),
   upstream_request_id: z.string().default(''),
-  upstream_status: z.enum(['using', 'ended']).optional(),
 })
 
 export type UsageLog = z.infer<typeof usageLogSchema>

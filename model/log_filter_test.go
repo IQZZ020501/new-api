@@ -21,7 +21,6 @@ func TestAdminLogQueriesExcludeChannelTestsByDefault(t *testing.T) {
 	require.Len(t, logs, 1)
 	assert.Equal(t, int64(1), total)
 	assert.Equal(t, "regular-token", logs[0].TokenName)
-	assert.Equal(t, LogUpstreamStatusEnded, logs[0].UpstreamStatus)
 
 	logs, total, err = GetAllLogs(LogTypeUnknown, 0, 0, "", "", "", 0, 20, 0, "", "", "", true)
 	require.NoError(t, err)

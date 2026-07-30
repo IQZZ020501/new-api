@@ -18,11 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { api } from '@/lib/api'
 
-import { buildQueryParams } from './lib/query'
+import { buildQueryParams } from './lib/utils'
 import type {
   GetLogsParams,
   GetLogsResponse,
-  GetActiveLogsResponse,
   GetLogStatsParams,
   GetLogStatsResponse,
   GetMidjourneyLogsParams,
@@ -77,16 +76,6 @@ export const getAllLogs = (params: GetLogsParams = {}) =>
 export const getUserLogs = (
   params: Omit<GetLogsParams, 'username' | 'channel'> = {}
 ) => fetchLogs('/api/log', params, false)
-
-export async function getActiveLogs(
-  params: GetLogsParams,
-  isAdmin: boolean
-): Promise<GetActiveLogsResponse> {
-  const queryParams = buildQueryParams(params as Record<string, unknown>)
-  const path = isAdmin ? '/api/log/active' : '/api/log/self/active'
-  const res = await api.get(`${path}?${queryParams}`)
-  return res.data
-}
 
 export const getLogStats = (params: GetLogStatsParams = {}) =>
   fetchLogStats('/api/log', params, true)

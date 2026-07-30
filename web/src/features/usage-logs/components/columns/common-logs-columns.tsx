@@ -40,7 +40,7 @@ import { formatBillingCurrencyFromUSD } from '@/lib/currency'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { LOG_TYPE_ALL_VALUE, UPSTREAM_STATUS } from '../../constants'
+import { LOG_TYPE_ALL_VALUE } from '../../constants'
 import type { UsageLog } from '../../data/schema'
 import {
   formatModelName,
@@ -50,7 +50,6 @@ import {
   isViolationFeeLog,
   renderAuditContent,
 } from '../../lib/format'
-import { upstreamStatusMapper } from '../../lib/mappers'
 import {
   isDisplayableLogType,
   isTimingLogType,
@@ -317,26 +316,6 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
       },
       enableHiding: false,
       size: 180,
-    },
-    {
-      accessorKey: 'upstream_status',
-      header: t('Upstream'),
-      cell: ({ row }) => {
-        const log = row.original
-        if (!isTimingLogType(log.type)) return null
-
-        const status = log.upstream_status ?? UPSTREAM_STATUS.ENDED
-        return (
-          <StatusBadge
-            label={t(upstreamStatusMapper.getLabel(status))}
-            variant={upstreamStatusMapper.getVariant(status)}
-            size='sm'
-            copyable={false}
-          />
-        )
-      },
-      meta: { label: t('Upstream') },
-      size: 100,
     },
   ]
 
@@ -716,9 +695,6 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
       cell: ({ row }) => {
         const log = row.original
         if (!isDisplayableLogType(log.type)) return null
-        if (log.upstream_status === UPSTREAM_STATUS.USING) {
-          return <span className='text-muted-foreground text-xs'>-</span>
-        }
 
         const quota = row.getValue('quota') as number
         const other = parseLogOther(log.other)

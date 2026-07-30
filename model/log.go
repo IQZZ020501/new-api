@@ -77,7 +77,6 @@ type Log struct {
 	Ip                string `json:"ip" gorm:"index;default:''"`
 	RequestId         string `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
 	UpstreamRequestId string `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
-	UpstreamStatus    string `json:"upstream_status,omitempty" gorm:"-"`
 	Other             string `json:"other"`
 }
 
@@ -91,11 +90,6 @@ const (
 	LogTypeError   = 5
 	LogTypeRefund  = 6
 	LogTypeLogin   = 7
-)
-
-const (
-	LogUpstreamStatusUsing = "using"
-	LogUpstreamStatusEnded = "ended"
 )
 
 const ChannelTestLogLabel = "模型测试"
@@ -128,16 +122,7 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 	}
 }
 
-func markEndedUpstreamLogs(logs []*Log) {
-	for _, log := range logs {
-		if log != nil && (log.Type == LogTypeConsume || log.Type == LogTypeError) {
-			log.UpstreamStatus = LogUpstreamStatusEnded
-		}
-	}
-}
-
 func formatUserLogs(logs []*Log, startIdx int) {
-	markEndedUpstreamLogs(logs)
 	for i := range logs {
 		logs[i].ChannelName = ""
 		var otherMap map[string]interface{}
@@ -537,7 +522,6 @@ func GetAllLogs(logType int, startTimestamp int64, endTimestamp int64, modelName
 	if err != nil {
 		return nil, 0, err
 	}
-	markEndedUpstreamLogs(logs)
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
 		assignDisplayLogIds(logs, startIdx)
 	}
