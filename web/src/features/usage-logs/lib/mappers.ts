@@ -27,8 +27,11 @@ import {
   TASK_ACTION_MAPPINGS,
   TASK_STATUS_MAPPINGS,
   TASK_PLATFORM_MAPPINGS,
+  UPSTREAM_STATUS_MAPPINGS,
 } from '../constants'
 import { createStatusMapper } from './status'
+
+export const upstreamStatusMapper = createStatusMapper(UPSTREAM_STATUS_MAPPINGS)
 
 // ============================================================================
 // MjProxy (Drawing) Logs Mappers

@@ -6,6 +6,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
 )
@@ -54,6 +55,52 @@ func GetUserLogs(c *gin.Context) {
 	pageInfo.SetItems(logs)
 	common.ApiSuccess(c, pageInfo)
 	return
+}
+
+func GetActiveUpstreamRequests(c *gin.Context) {
+	getActiveUpstreamRequests(c, nil, true)
+}
+
+func GetUserActiveUpstreamRequests(c *gin.Context) {
+	userID := c.GetInt("id")
+	getActiveUpstreamRequests(c, &userID, false)
+}
+
+func getActiveUpstreamRequests(c *gin.Context, userID *int, isAdmin bool) {
+	logType, _ := strconv.Atoi(c.Query("type"))
+	items := make([]*model.Log, 0)
+	if logType == model.LogTypeUnknown || logType == model.LogTypeConsume {
+		startTimestamp, _ := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
+		endTimestamp, _ := strconv.ParseInt(c.Query("end_timestamp"), 10, 64)
+		channel := 0
+		username := ""
+		includeModelTest := true
+		if isAdmin {
+			channel, _ = strconv.Atoi(c.Query("channel"))
+			username = c.Query("username")
+			includeModelTest, _ = strconv.ParseBool(c.Query("include_model_test"))
+		}
+		items = service.ListActiveUpstreamRequests(service.ActiveUpstreamRequestFilter{
+			UserID:              userID,
+			StartTimestamp:      startTimestamp,
+			EndTimestamp:        endTimestamp,
+			ModelName:           c.Query("model_name"),
+			Username:            username,
+			TokenName:           c.Query("token_name"),
+			ChannelID:           channel,
+			Group:               c.Query("group"),
+			RequestID:           c.Query("request_id"),
+			UpstreamRequestID:   c.Query("upstream_request_id"),
+			IncludeChannelTests: includeModelTest,
+			IncludeChannelNames: isAdmin,
+			Limit:               common.GetPageQuery(c).GetPageSize(),
+		})
+	}
+
+	common.ApiSuccess(c, gin.H{
+		"items":             items,
+		"completed_version": strconv.FormatUint(service.ActiveUpstreamCompletionVersion(userID), 10),
+	})
 }
 
 // Deprecated: SearchAllLogs 已废弃，前端未使用该接口。
