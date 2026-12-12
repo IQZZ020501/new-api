@@ -143,6 +143,7 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	scanner.Split(bufio.ScanLines)
 	copyCodexSSEHeaders(c, resp)
 	SetEventStreamHeaders(c)
+	_ = FlushWriter(c)
 
 	ctx = context.WithValue(ctx, "stop_chan", stopChan)
 
