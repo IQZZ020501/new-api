@@ -40,6 +40,28 @@ func GetAllEnableAbilityWithChannels() ([]AbilityWithChannel, error) {
 	return abilities, err
 }
 
+type ModelChannelCount struct {
+	Model   string `json:"-"`
+	Enabled int64  `json:"enabled"`
+	Total   int64  `json:"total"`
+}
+
+// A channel can serve the same model in multiple groups. Only count it once
+// within the caller's scope. Nil groups denotes the administrator's view.
+func GetModelChannelCounts(groups []string) ([]ModelChannelCount, error) {
+	var counts []ModelChannelCount
+	query := DB.Table("abilities").
+		Joins("JOIN channels ON channels.id = abilities.channel_id").
+		Select(`abilities.model,
+			COUNT(DISTINCT CASE WHEN abilities.enabled = ? AND channels.status = ? THEN abilities.channel_id END) AS enabled,
+			COUNT(DISTINCT abilities.channel_id) AS total`, true, common.ChannelStatusEnabled)
+	if groups != nil {
+		query = query.Where("abilities."+commonGroupCol+" IN ?", groups)
+	}
+	err := query.Group("abilities.model").Order("abilities.model").Scan(&counts).Error
+	return counts, err
+}
+
 func GetGroupEnabledModels(group string) []string {
 	var models []string
 	// Find distinct models

@@ -18,6 +18,36 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestResponsesUsagePreservesReasoningForLogSummary(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
+	const payload = `{"usage":{"input_tokens":60,"output_tokens":40,"total_tokens":100,"output_tokens_details":{"reasoning_tokens":17}}}`
+	for _, tc := range []struct {
+		name string
+		body string
+	}{
+		{"json", payload},
+		{"stream", "data: " + `{"type":"response.completed","response":` + payload + "}\n\ndata: [DONE]\n\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+			info := &relaycommon.RelayInfo{DisablePing: true, ChannelMeta: &relaycommon.ChannelMeta{}}
+			resp := &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(tc.body))}
+			handler := OaiResponsesHandler
+			if tc.name == "stream" {
+				handler = OaiResponsesStreamHandler
+			}
+			usage, apiErr := handler(c, info, resp)
+			require.Nil(t, apiErr)
+			require.NotNil(t, usage)
+			assert.Equal(t, 40, usage.CompletionTokens)
+			assert.Equal(t, 17, usage.CompletionTokenDetails.ReasoningTokens)
+		})
+	}
+}
+
 func TestOaiResponsesHandlerCountsOutputCallsNotDeclarations(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	operation_setting.SetToolPriceForTest("priced_fn", 5.0)

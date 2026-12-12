@@ -21,12 +21,13 @@ import { getRouteApi } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatLogQuota } from '@/lib/format'
+import { formatCompactNumber, formatLogQuota, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useAuthStore } from '@/stores/auth-store'
 
 import { getLogStats, getUserLogStats } from '../api'
-import { DEFAULT_LOG_STATS } from '../constants'
 import { buildApiParams } from '../lib/utils'
+import type { LogStatistics } from '../types'
 import { useLogsViewScope, useUsageLogsContext } from './usage-logs-provider'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
@@ -47,61 +48,129 @@ function StatBadge(props: {
   )
 }
 
+export function LogUsageSummary(props: {
+  stats: LogStatistics
+  sensitiveVisible: boolean
+}) {
+  const { t } = useTranslation()
+  const { stats } = props
+  const idle = stats.total_requests === 0
+  let rate = '—'
+  if (idle) rate = '0%'
+  else if (stats.cache_rate != null) rate = `${stats.cache_rate.toFixed(1)}%`
+
+  const items = [
+    {
+      label: t('Total requests made'),
+      value: formatNumber(stats.total_requests, 'en-US'),
+    },
+    {
+      label: t('Cost'),
+      value: props.sensitiveVisible ? formatLogQuota(stats.quota) : '••••',
+    },
+    {
+      label: t('Cache rate'),
+      value: rate,
+      note: idle ? t('No requests yet') : undefined,
+    },
+    { label: t('Tokens'), tokens: stats.total_tokens },
+    { label: t('Overall TPS'), value: stats.tps?.toFixed(1) ?? '—' },
+    { label: t('Input'), tokens: stats.input_tokens },
+    { label: t('Output'), tokens: stats.output_tokens },
+    { label: t('Cache reads'), tokens: stats.cache_read_tokens },
+    { label: t('Cache writes'), tokens: stats.cache_write_tokens },
+    { label: t('Thinking'), tokens: stats.reasoning_tokens },
+  ]
+
+  return (
+    <div className='border-border/60 @container/usage order-last w-full min-w-0 border-t pt-2.5'>
+      <dl
+        aria-label={t('Usage summary')}
+        className='grid grid-cols-2 gap-x-3 gap-y-2 text-xs leading-5 @min-[42rem]/usage:grid-cols-5 @min-[72rem]/usage:flex @min-[72rem]/usage:flex-wrap @min-[72rem]/usage:justify-between @min-[72rem]/usage:text-[13px]'
+      >
+        {items.map((item, index) => (
+          <div
+            key={item.label}
+            className={cn(
+              'flex min-w-0 flex-wrap items-baseline gap-x-1.5',
+              index === 5 &&
+                '@min-[72rem]/usage:border-s @min-[72rem]/usage:ps-4'
+            )}
+          >
+            <dt className='text-muted-foreground'>{item.label}</dt>
+            <dd
+              className='text-foreground font-medium tabular-nums'
+              title={
+                item.tokens != null
+                  ? formatNumber(item.tokens, 'en-US')
+                  : undefined
+              }
+            >
+              {item.value ??
+                (item.tokens == null
+                  ? '—'
+                  : formatCompactNumber(item.tokens, 'en-US'))}
+              {item.note && (
+                <span className='text-muted-foreground ms-1 text-xs font-normal'>
+                  {item.note}
+                </span>
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 export function CommonLogsStats() {
   const { t } = useTranslation()
   const { isAdminView: isAdmin } = useLogsViewScope()
+  const userId = useAuthStore((s) => s.auth.user?.id)
   const searchParams = route.useSearch()
   const { sensitiveVisible } = useUsageLogsContext()
-
-  const { data: stats, isLoading } = useQuery({
-    queryKey: ['usage-logs-stats', isAdmin, searchParams],
+  const params = buildApiParams({ searchParams, isAdmin })
+  const {
+    data: stats,
+    isLoading,
+    isError,
+  } = useQuery({
+    queryKey: ['usage-logs-stats', userId, isAdmin, params],
     queryFn: async () => {
-      const params = buildApiParams({
-        page: 1,
-        pageSize: 1,
-        searchParams,
-        columnFilters: [],
-        isAdmin,
-      })
-
-      const result = isAdmin
-        ? await getLogStats(params)
-        : await getUserLogStats(params)
-
-      return result.success
-        ? result.data || DEFAULT_LOG_STATS
-        : DEFAULT_LOG_STATS
+      const getStats = isAdmin ? getLogStats : getUserLogStats
+      const result = await getStats(params)
+      if (!result.success || result.data?.total_requests == null) {
+        throw new Error(result.message)
+      }
+      return result.data
     },
-    placeholderData: (previousData) => previousData,
+    refetchInterval: () =>
+      (params.end_timestamp ?? 0) * 1000 >= Date.now() ? 60_000 : false,
+    refetchOnWindowFocus: true,
+    retry: 1,
   })
 
   if (isLoading) {
+    return <Skeleton className='order-last h-12 w-full rounded-md' />
+  }
+  if (isError || !stats) {
     return (
-      <div className='flex items-center gap-2'>
-        <Skeleton className='h-7 w-[150px] rounded-md' />
-        <Skeleton className='h-7 w-[100px] rounded-md' />
-        <Skeleton className='h-7 w-[120px] rounded-md' />
-      </div>
+      <span role='alert' className='text-muted-foreground text-xs'>
+        {t('Failed to load usage summary')}
+      </span>
     )
   }
-
   return (
-    <div className='flex flex-wrap items-center gap-2'>
-      <StatBadge
-        label={t('Usage')}
-        value={sensitiveVisible ? formatLogQuota(stats?.quota || 0) : '••••'}
-        accent='bg-sky-500/70'
-      />
-      <StatBadge
-        label={t('RPM')}
-        value={stats?.rpm || 0}
-        accent='bg-rose-500/65'
-      />
-      <StatBadge
-        label={t('TPM')}
-        value={stats?.tpm || 0}
-        accent='bg-slate-400/70'
-      />
-    </div>
+    <>
+      <div className='flex flex-wrap items-center gap-2'>
+        <StatBadge label={t('RPM')} value={stats.rpm} accent='bg-rose-500/65' />
+        <StatBadge
+          label={t('TPM')}
+          value={stats.tpm}
+          accent='bg-slate-400/70'
+        />
+      </div>
+      <LogUsageSummary stats={stats} sensitiveVisible={sensitiveVisible} />
+    </>
   )
 }

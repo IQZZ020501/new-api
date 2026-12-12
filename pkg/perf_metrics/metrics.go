@@ -130,7 +130,20 @@ func QuerySummaryAll(hours int, groups []string) (SummaryAllResult, error) {
 		hours = 24 * 30
 	}
 	endTs := time.Now().Unix()
-	startTs := endTs - int64(hours)*3600
+	return querySummary(endTs-int64(hours)*3600, endTs, groups, false)
+}
+
+// HourlySummaryStart includes the current hour and the previous 23 clock hours.
+func HourlySummaryStart(now time.Time) int64 {
+	return now.Truncate(time.Hour).Add(-23 * time.Hour).Unix()
+}
+
+// QueryHourlySummary leaves missing hours empty instead of implying success or failure.
+func QueryHourlySummary(now time.Time, groups []string) (SummaryAllResult, error) {
+	return querySummary(HourlySummaryStart(now), now.Unix(), groups, true)
+}
+
+func querySummary(startTs, endTs int64, groups []string, hourly bool) (SummaryAllResult, error) {
 	allowedGroups := allowedGroupSet(groups)
 
 	rows, err := model.GetPerfMetricsSummaryBucketsAll(startTs, endTs, groups)
@@ -182,14 +195,19 @@ func QuerySummaryAll(hours int, groups []string) (SummaryAllResult, error) {
 		if total.generationMs > 0 {
 			avgTps = float64(total.outputTokens) / (float64(total.generationMs) / 1000.0)
 		}
-		models = append(models, ModelSummary{
-			ModelName:          name,
-			AvgLatencyMs:       avgLatency,
-			SuccessRate:        math.Round(successRate*100) / 100,
-			AvgTps:             math.Round(avgTps*100) / 100,
-			RecentSuccessRates: recentSuccessRates(modelBuckets[name], 3),
-			RequestCount:       total.requestCount,
-		})
+		summary := ModelSummary{
+			ModelName:    name,
+			AvgLatencyMs: avgLatency,
+			SuccessRate:  math.Round(successRate*100) / 100,
+			AvgTps:       math.Round(avgTps*100) / 100,
+			RequestCount: total.requestCount,
+		}
+		if hourly {
+			summary.HourlySuccessRates = hourlySuccessRates(modelBuckets[name], startTs)
+		} else {
+			summary.RecentSuccessRates = recentSuccessRates(modelBuckets[name], 3)
+		}
+		models = append(models, summary)
 	}
 	sort.Slice(models, func(i, j int) bool {
 		return models[i].RequestCount > models[j].RequestCount
@@ -229,6 +247,26 @@ func mergeModelBucket(modelBuckets map[string]map[int64]counters, modelName stri
 	current.outputTokens += value.outputTokens
 	current.generationMs += value.generationMs
 	modelBuckets[modelName][bucketTs] = current
+}
+
+func hourlySuccessRates(buckets map[int64]counters, startTs int64) []*float64 {
+	var hours [24]counters
+	for ts, value := range buckets {
+		if ts < startTs || ts >= startTs+24*3600 {
+			continue
+		}
+		hour := &hours[(ts-startTs)/3600]
+		hour.requestCount += value.requestCount
+		hour.successCount += value.successCount
+	}
+	rates := make([]*float64, len(hours))
+	for i, hour := range hours {
+		if hour.requestCount > 0 {
+			rate := math.Round(successRate(hour)*100) / 100
+			rates[i] = &rate
+		}
+	}
+	return rates
 }
 
 func recentSuccessRates(buckets map[int64]counters, limit int) []float64 {

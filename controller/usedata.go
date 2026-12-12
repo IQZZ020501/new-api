@@ -3,12 +3,44 @@ package controller
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 
 	"github.com/gin-gonic/gin"
 )
+
+// Use the server's calendar day, including on days with a timezone transition.
+func cacheDayBounds(now time.Time) (start, reset int64) {
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	return midnight.Unix(), midnight.AddDate(0, 0, 1).Unix()
+}
+
+// GetDailyCacheRate refreshes the personal card without reloading historical charts.
+func GetDailyCacheRate(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	var username string
+	if c.GetInt("role") >= common.RoleAdminUser {
+		username = c.Query("username")
+	}
+	now := time.Now()
+	start, reset := cacheDayBounds(now)
+	usage, err := model.GetDashboardCacheUsage(c.Request.Context(), c.GetInt("id"), username, start, now.Unix())
+	if err != nil {
+		common.SysError("failed to load daily cache rate: " + err.Error())
+		common.ApiErrorMsg(c, "Failed to load daily cache rate")
+		return
+	}
+	data := gin.H{"cache_reset_at": reset}
+	if usage != nil {
+		data["no_requests"] = !usage.HasRequests
+		if rate := usage.Percentage(); rate != nil {
+			data["cache_rate"] = *rate
+		}
+	}
+	common.ApiSuccess(c, data)
+}
 
 func parseFlowQuotaTimeRange(c *gin.Context) (int64, int64, bool) {
 	startTimestamp, err := strconv.ParseInt(c.Query("start_timestamp"), 10, 64)
@@ -37,12 +69,28 @@ func GetAllQuotaDates(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	writeQuotaDates(c, dates, startTimestamp, endTimestamp, username)
+}
+
+func writeQuotaDates(c *gin.Context, dates []*model.QuotaData, startTs, endTs int64, selectedUsername string) {
+	response := gin.H{
 		"success": true,
 		"message": "",
 		"data":    dates,
-	})
-	return
+	}
+	includeCacheRate, _ := strconv.ParseBool(c.Query("include_cache_rate"))
+	if includeCacheRate && startTs > 0 && endTs >= startTs {
+		c.Header("Cache-Control", "private, no-store")
+		usage, err := model.GetDashboardCacheUsage(c.Request.Context(), c.GetInt("id"), selectedUsername, startTs, endTs)
+		if err != nil {
+			common.SysError("failed to load dashboard cache rate: " + err.Error())
+		} else if usage != nil && usage.HasRequests {
+			if rate := usage.Percentage(); rate != nil {
+				response["cache_rate"] = *rate
+			}
+		}
+	}
+	c.JSON(http.StatusOK, response)
 }
 
 func GetQuotaDatesByUser(c *gin.Context) {
@@ -77,12 +125,7 @@ func GetUserQuotaDates(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data":    dates,
-	})
-	return
+	writeQuotaDates(c, dates, startTimestamp, endTimestamp, "")
 }
 
 func GetAllFlowQuotaDates(c *gin.Context) {

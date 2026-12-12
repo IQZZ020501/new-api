@@ -394,7 +394,24 @@ func usageSemanticFromUsage(relayInfo *relaycommon.RelayInfo, usage *dto.Usage) 
 	return "openai"
 }
 
+// Reasoning is already part of completion tokens. Store only its breakdown.
+func appendTextLogMetrics(other map[string]interface{}, info *relaycommon.RelayInfo, usage *dto.Usage, finished time.Time) {
+	if usage != nil {
+		if reasoning := usage.ReasoningTokens(); reasoning > 0 && reasoning <= usage.CompletionTokens {
+			other["reasoning_tokens"] = reasoning
+		}
+	}
+	start := info.StartTime
+	if info.IsStream && info.HasSendResponse() && info.FirstResponseTime.Before(finished) {
+		start = info.FirstResponseTime
+	}
+	if ms := finished.Sub(start).Milliseconds(); !start.IsZero() && ms > 0 {
+		other["generation_ms"] = ms
+	}
+}
+
 func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage, extraContent []string) {
+	finished := time.Now()
 	originUsage := usage
 	billingUsage := effectiveBillingUsage(usage)
 	if usage == nil {
@@ -477,6 +494,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other = GenerateTextOtherInfo(ctx, relayInfo, summary.ModelRatio, summary.GroupRatio, summary.CompletionRatio, summary.CacheTokens, summary.CacheRatio, summary.ModelPrice, relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
 	}
 	appendUsageBillingPathForLog(other, common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens), originUsage)
+	appendTextLogMetrics(other, relayInfo, billingUsage, finished)
 	if adminRejectReason != "" {
 		other["reject_reason"] = adminRejectReason
 	}

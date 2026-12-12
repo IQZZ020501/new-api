@@ -32,7 +32,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { ROLE } from '@/lib/roles'
-import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
 import { ModelsChartPreferences } from './components/models/models-chart-preferences'
@@ -66,6 +65,7 @@ const LOG_STAT_CARD_FALLBACK_KEYS = [
   'tokens',
   'average-rpm',
   'average-tpm',
+  'cache-rate',
 ] as const
 const PERFORMANCE_METRIC_FALLBACK_KEYS = [
   'success-rate',
@@ -115,23 +115,19 @@ const LazyFlowCharts = lazy(() =>
 
 function LogStatCardsFallback() {
   return (
-    <div className='overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid grid-cols-2 divide-x sm:grid-cols-3 lg:grid-cols-5'>
-        {LOG_STAT_CARD_FALLBACK_KEYS.map((key, index) => (
+    <div className='@container/stats overflow-hidden rounded-lg border'>
+      <div className='divide-border/60 grid grid-cols-2 divide-x @lg/stats:grid-cols-3 @4xl/stats:grid-cols-6'>
+        {LOG_STAT_CARD_FALLBACK_KEYS.map((key) => (
           <div
             key={key}
-            className={cn(
-              'px-2.5 py-1.5 sm:px-5 sm:py-4',
-              index === LOG_STAT_CARD_FALLBACK_KEYS.length - 1 &&
-                'col-span-2 sm:col-span-1'
-            )}
+            className='min-w-0 px-2.5 py-1.5 sm:px-5 sm:py-4 @4xl/stats:px-3 @5xl/stats:px-5'
           >
             <div className='flex items-center gap-1.5 sm:gap-2'>
               <Skeleton className='size-4 rounded-sm sm:size-7 sm:rounded-md' />
               <Skeleton className='h-4 w-16' />
             </div>
             <Skeleton className='mt-1 h-5 w-16 sm:mt-2 sm:h-7 sm:w-20' />
-            <Skeleton className='mt-1 hidden h-3.5 w-28 md:block' />
+            <Skeleton className='mt-1 hidden h-3.5 w-28 max-w-full md:block' />
           </div>
         ))}
       </div>

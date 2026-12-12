@@ -251,6 +251,15 @@ export interface LogStatistics {
   quota: number
   rpm: number
   tpm: number
+  total_requests: number
+  total_tokens: number
+  input_tokens: number
+  output_tokens: number
+  cache_read_tokens: number
+  cache_write_tokens: number
+  cache_rate: number | null
+  tps: number | null
+  reasoning_tokens: number | null
 }
 
 // ============================================================================
@@ -336,19 +345,7 @@ export interface GetLogsResponse {
   }
 }
 
-export interface GetLogStatsParams {
-  type?: number
-  username?: string
-  token_name?: string
-  model_name?: string
-  start_timestamp?: number
-  end_timestamp?: number
-  channel?: number
-  group?: string
-  request_id?: string
-  upstream_request_id?: string
-  include_model_test?: boolean
-}
+export type GetLogStatsParams = Omit<GetLogsParams, 'p' | 'page_size'>
 
 export interface GetLogStatsResponse {
   success: boolean

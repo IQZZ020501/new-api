@@ -114,6 +114,7 @@ function buildSearchSourceKey(values: {
 
 interface CommonLogsFilterBarProps<TData> {
   table: Table<TData>
+  today: ReturnType<typeof getDefaultTimeRange>
 }
 
 export function CommonLogsFilterBar<TData>(
@@ -128,10 +129,10 @@ export function CommonLogsFilterBar<TData>(
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
 
   const searchState = useMemo<CommonLogDraft>(() => {
-    const { start, end } = getDefaultTimeRange()
+    const { start, end } = props.today
     const sourceValues = {
-      startTime: searchParams.startTime,
-      endTime: searchParams.endTime,
+      startTime: searchParams.startTime ?? start.getTime(),
+      endTime: searchParams.endTime ?? end.getTime(),
       channel: searchParams.channel,
       model: searchParams.model,
       token: searchParams.token,
@@ -162,6 +163,7 @@ export function CommonLogsFilterBar<TData>(
       includeModelTest: searchParams.includeModelTest === true,
     }
   }, [
+    props.today,
     searchParams.startTime,
     searchParams.endTime,
     searchParams.channel,
@@ -199,6 +201,13 @@ export function CommonLogsFilterBar<TData>(
 
   const handleApply = useCallback(() => {
     const filterParams = buildSearchParams(filters, 'common')
+    if (
+      filters.startTime?.getTime() === props.today.start.getTime() &&
+      filters.endTime?.getTime() === props.today.end.getTime()
+    ) {
+      delete filterParams.startTime
+      delete filterParams.endTime
+    }
     navigate({
       to: '/usage-logs/$section',
       params: { section: 'common' },
@@ -211,7 +220,15 @@ export function CommonLogsFilterBar<TData>(
     })
     queryClient.invalidateQueries({ queryKey: ['logs'] })
     queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
-  }, [filters, includeModelTest, isAdmin, logType, navigate, queryClient])
+  }, [
+    filters,
+    includeModelTest,
+    isAdmin,
+    logType,
+    navigate,
+    queryClient,
+    props.today,
+  ])
 
   const handleReset = useCallback(() => {
     const { start, end } = getDefaultTimeRange()
@@ -233,7 +250,7 @@ export function CommonLogsFilterBar<TData>(
       params: { section: 'common' },
       search: {
         page: 1,
-        ...resetSearch,
+        type: resetSearch.type,
         includeModelTest: undefined,
       },
     })
@@ -258,6 +275,8 @@ export function CommonLogsFilterBar<TData>(
   const hasTypeFilter = logType !== LOG_TYPE_ALL_VALUE
   const hasModelTestFilter = isAdmin && includeModelTest
   const hasAdditionalFilters =
+    filters.startTime?.getTime() !== props.today.start.getTime() ||
+    filters.endTime?.getTime() !== props.today.end.getTime() ||
     !!filters.model ||
     !!filters.group ||
     hasTypeFilter ||
@@ -295,11 +314,6 @@ export function CommonLogsFilterBar<TData>(
       (filter) => filter.value === (includeModelTest ? 'include' : 'exclude')
     )?.label ?? t('Exclude Model Test Logs')
 
-  const statsBar = (
-    <div className='flex flex-wrap items-center gap-2'>
-      <CommonLogsStats />
-    </div>
-  )
   const sensitiveToggle = (
     <Tooltip>
       <TooltipTrigger
@@ -480,7 +494,7 @@ export function CommonLogsFilterBar<TData>(
   return (
     <LogsFilterToolbar
       table={props.table}
-      stats={statsBar}
+      stats={<CommonLogsStats />}
       actionStart={sensitiveToggle}
       primaryFilters={
         <>

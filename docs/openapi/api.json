@@ -349,6 +349,20 @@
         ]
       }
     },
+    "/api/channel-status": {
+      "get": {
+        "summary": "按模型获取渠道状态",
+        "description": "使用模型广场的访问设置。返回当前可见的模型和各自的渠道启用情况。管理员还可查看已停用的模型及各模型启用和绑定的渠道数。",
+        "tags": ["系统"],
+        "responses": {
+          "200": {
+            "description": "data.updated_at 和 data.cache_reset_at 分别为更新时间与服务器下次零点的 Unix 秒数。data.models 为模型列表。每项含 model_name、enabled 和可选的 icon。channels.enabled 与 channels.total 仅管理员可见。metrics 存在时包含 success_rate（百分比）、avg_latency_ms、avg_tps 和 hourly_success_rates。后者为从 23 小时前至当前小时的 24 个成功率，无样本为 null。整个时段无性能样本时省略 metrics。my_cache_rate 仅按登录用户本人在服务器当天零点以来对该模型的消费计算，表示缓存读取 Token 占完整输入 Token 的百分比。当天无调用时返回 0 和 my_cache_no_requests=true。访客、统计不可用或有调用但缺少有效用量时省略两个个人字段。"
+          },
+          "401": { "description": "需要登录" },
+          "403": { "description": "模型广场已关闭" }
+        }
+      }
+    },
     "/api/models": {
       "get": {
         "summary": "获取模型列表",
@@ -4238,6 +4252,24 @@
         ],
         "parameters": [
           {
+            "name": "include_usage",
+            "in": "query",
+            "description": "对筛选后的全部消费日志计算汇总，忽略分页。开启后需提供开始和结束时间。",
+            "schema": { "type": "boolean", "default": false }
+          },
+          {
+            "name": "start_timestamp",
+            "in": "query",
+            "description": "开始时间，Unix 秒，包含该秒。",
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "end_timestamp",
+            "in": "query",
+            "description": "结束时间，Unix 秒，包含该秒。",
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
             "name": "include_model_test",
             "in": "query",
             "description": "统计中是否包含渠道模型测试日志，默认不包含",
@@ -4250,7 +4282,7 @@
         ],
         "responses": {
           "200": {
-            "description": "成功",
+            "description": "返回 quota、rpm 和 tpm。include_usage=true 时增加 total_requests、total_tokens、input_tokens（不含缓存读写）、output_tokens（含思考）、cache_read_tokens、cache_write_tokens、reasoning_tokens、cache_rate（百分比）及 tps（输出 Token 总量除以对应生成秒数）。缺少有效统计时 reasoning_tokens、cache_rate 或 tps 为 null。无消费时 cache_rate 为 0。",
             "headers": {}
           }
         },
@@ -4272,10 +4304,29 @@
         "tags": [
           "日志"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "include_usage",
+            "in": "query",
+            "description": "对筛选后的全部消费日志计算汇总，忽略分页。开启后需提供开始和结束时间。",
+            "schema": { "type": "boolean", "default": false }
+          },
+          {
+            "name": "start_timestamp",
+            "in": "query",
+            "description": "开始时间，Unix 秒，包含该秒。",
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "end_timestamp",
+            "in": "query",
+            "description": "结束时间，Unix 秒，包含该秒。",
+            "schema": { "type": "integer", "format": "int64" }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "成功",
+            "description": "返回 quota、rpm 和 tpm。include_usage=true 时增加 total_requests、total_tokens、input_tokens（不含缓存读写）、output_tokens（含思考）、cache_read_tokens、cache_write_tokens、reasoning_tokens、cache_rate（百分比）及 tps（输出 Token 总量除以对应生成秒数）。缺少有效统计时 reasoning_tokens、cache_rate 或 tps 为 null。无消费时 cache_rate 为 0。仅统计当前用户 ID 下的消费。",
             "headers": {}
           }
         },
@@ -4427,11 +4478,46 @@
         "tags": [
           "数据统计"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "include_cache_rate",
+            "in": "query",
+            "description": "按 start_timestamp 到 end_timestamp 汇总单个账号的缓存率。默认使用管理员本人，指定 username 时使用所选账号。",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "成功",
+            "description": "data 为原有额度数据。请求缓存率且有有效输入量时，顶层 cache_rate 返回缓存读取量占总输入量的百分比。",
             "headers": {}
+          }
+        },
+        "security": [
+          {
+            "Combination343": []
+          },
+          {
+            "Combination1243": []
+          }
+        ]
+      }
+    },
+    "/api/data/cache-rate": {
+      "get": {
+        "summary": "获取单个账号今日的缓存率",
+        "description": "需要登录。按服务器时区从当天零点统计至当前时间，合并单个账号下所有模型及 API Key 的实际消费，不受看板日期筛选影响。",
+        "tags": ["数据统计"],
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "description": "仅管理员可以指定账号。普通用户始终统计本人。",
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "data.cache_reset_at 为服务器下次零点的 Unix 秒数。data.cache_rate 为缓存读取 Token 数占完整输入 Token 数的百分比。无消费记录时返回 0 且 data.no_requests=true，有调用但没有有效用量时省略 cache_rate 且 no_requests=false。指定账号不存在时仅返回重置时间。"
           }
         },
         "security": [
@@ -4452,10 +4538,17 @@
         "tags": [
           "数据统计"
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "include_cache_rate",
+            "in": "query",
+            "description": "按 start_timestamp 到 end_timestamp 汇总登录用户本人的缓存率。",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "成功",
+            "description": "data 为原有额度数据。请求缓存率且有有效输入量时，顶层 cache_rate 返回缓存读取量占总输入量的百分比。",
             "headers": {}
           }
         },

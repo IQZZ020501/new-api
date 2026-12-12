@@ -103,6 +103,8 @@ OpenAI 兼容渠道可以复用 OpenAI 适配器。只有协议或认证确实�
 
 结算完成后记录用户、令牌、渠道、模型、分组、token 明细、计费模式、命中档位和请求耗时。流式请求还会记录结束原因、结束错误、已接收响应数和处理过程中收集的错误，供管理员在使用日志详情中诊断客户端断开、超时或上游读取失败。动态表达式的详细语义见 [Billing Expression System](../../pkg/billingexpr/expr.md)。
 
+文本消费日志在 `other` 中记录生成时长 `generation_ms`，流式请求从首个响应开始计时。上游返回有效的正数思考量时写入 `reasoning_tokens`，兼容 Chat Completions 与 Responses 的输出明细。两项均用于展示，不参与额度结算。
+
 ## 新增渠道检查表
 
 新增渠道前，先阅读 [development-guide.md](development-guide.md)，至少确认：

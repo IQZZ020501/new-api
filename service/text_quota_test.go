@@ -22,6 +22,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTextLogMetricsRecordGenerationTimeAndReasoningWithoutAddingToOutput(t *testing.T) {
+	start := time.Unix(100, 0)
+	info := &relaycommon.RelayInfo{StartTime: start, IsStream: true, FirstResponseTime: start.Add(150 * time.Millisecond)}
+	usage := &dto.Usage{CompletionTokens: 120, CompletionTokenDetails: dto.OutputTokenDetails{ReasoningTokens: 40}}
+	other := map[string]interface{}{}
+	appendTextLogMetrics(other, info, usage, start.Add(850*time.Millisecond))
+	assert.Equal(t, 40, other["reasoning_tokens"])
+	assert.Equal(t, int64(700), other["generation_ms"])
+	assert.Equal(t, 120, usage.CompletionTokens)
+
+	info.IsStream = false
+	other = map[string]interface{}{}
+	appendTextLogMetrics(other, info, nil, start.Add(850*time.Millisecond))
+	assert.Equal(t, int64(850), other["generation_ms"])
+	assert.NotContains(t, other, "reasoning_tokens")
+}
+
 func TestCalculateTextQuotaSummaryUnifiedForClaudeSemantic(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	w := httptest.NewRecorder()

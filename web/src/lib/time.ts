@@ -176,6 +176,16 @@ export function formatChartTime(
   return result
 }
 
+// Refresh the current day's usage at server midnight even if the browser
+// uses another timezone. Fall back to normal polling on a stale response.
+export function cacheRateRefreshInterval(
+  resetAt?: number,
+  now = Date.now()
+): number {
+  const untilReset = (resetAt ?? 0) * 1000 - now
+  return untilReset > 0 ? Math.min(60_000, untilReset) : 60_000
+}
+
 /**
  * Add time duration to a date
  * @param months Number of months to add

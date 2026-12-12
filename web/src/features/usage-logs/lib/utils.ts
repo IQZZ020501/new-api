@@ -40,6 +40,8 @@ import type {
   GetTaskLogsParams,
 } from '../types'
 
+export { buildQueryParams } from '../api'
+
 // ============================================================================
 // Type Checkers & Utilities
 // ============================================================================
@@ -73,13 +75,14 @@ export function isPerCallBilling(modelPrice?: number): boolean {
 }
 
 /**
- * Get default time range (today 00:00:00 to now + 1 hour)
+ * Include the entire last minute when converting to Unix seconds.
  */
 export function getDefaultTimeRange(): { start: Date; end: Date } {
   const now = new Date()
   const start = new Date(now)
   start.setHours(0, 0, 0, 0)
-  const end = new Date(now.getTime() + 3600 * 1000) // +1 hour
+  const end = new Date(now)
+  end.setHours(23, 59, 59, 999)
 
   return { start, end }
 }
@@ -92,24 +95,6 @@ function timestampToSeconds(ms: number): number {
 }
 
 /**
- * Build query parameters from filters
- */
-export function buildQueryParams(
-  params: Record<string, unknown>
-): URLSearchParams {
-  const queryParams = new URLSearchParams()
-
-  Object.entries(params).forEach(([key, value]) => {
-    // Keep 0 as a valid value, only filter out undefined, null, and empty string
-    if (value !== undefined && value !== null && value !== '') {
-      queryParams.append(key, String(value))
-    }
-  })
-
-  return queryParams
-}
-
-/**
  * Build time range parameters with default values
  * Shared logic for all log types
  */
@@ -117,8 +102,7 @@ function buildTimeRangeParams(
   searchParams: Record<string, unknown>,
   useMilliseconds: boolean
 ): { start_timestamp?: number; end_timestamp?: number } {
-  const hasTimeParams = searchParams.startTime ?? searchParams.endTime
-  const defaultTimeRange = !hasTimeParams ? getDefaultTimeRange() : null
+  const defaultTimeRange = getDefaultTimeRange()
 
   const convertTimestamp = (timestamp: number) =>
     useMilliseconds ? timestamp : timestampToSeconds(timestamp)
@@ -131,9 +115,9 @@ function buildTimeRangeParams(
   return {
     start_timestamp: getTimestamp(
       searchParams.startTime,
-      defaultTimeRange?.start
+      defaultTimeRange.start
     ),
-    end_timestamp: getTimestamp(searchParams.endTime, defaultTimeRange?.end),
+    end_timestamp: getTimestamp(searchParams.endTime, defaultTimeRange.end),
   }
 }
 
@@ -171,8 +155,8 @@ export function buildBaseParams(config: {
  * Build API params from search params and column filters (for common logs)
  */
 export function buildApiParams(config: {
-  page: number
-  pageSize: number
+  page?: number
+  pageSize?: number
   searchParams: Record<string, unknown>
   columnFilters?: Array<{ id: string; value: unknown }>
   isAdmin: boolean

@@ -60,12 +60,12 @@ export function CompactDateTimeRangePicker({
 
   const label = useMemo(() => {
     if (!start && !end) return t('Date Range')
-    // The popover's <input type="datetime-local"> only supports minute
-    // precision, so seconds are always 00 (manual pick) or 59 (preset
-    // end-of-day). Hide them in the trigger label to keep the button
-    // width compact while still showing the meaningful timestamp.
+    // The picker has minute precision. Keep the entire end minute inclusive.
     const startText = start ? dayjs(start).format('YYYY-MM-DD HH:mm') : '-'
-    const endText = end ? dayjs(end).format('YYYY-MM-DD HH:mm') : '-'
+    const sameDay = start && end && dayjs(start).isSame(end, 'day')
+    const endText = end
+      ? dayjs(end).format(sameDay ? 'HH:mm' : 'YYYY-MM-DD HH:mm')
+      : '-'
     return `${startText} ~ ${endText}`
   }, [end, start, t])
 
@@ -78,9 +78,11 @@ export function CompactDateTimeRangePicker({
   }
 
   const applyDraft = () => {
+    const end = fromInputValue(draftEnd)
+    end?.setSeconds(59, 999)
     onChange({
       start: fromInputValue(draftStart),
-      end: fromInputValue(draftEnd),
+      end,
     })
     setOpen(false)
   }

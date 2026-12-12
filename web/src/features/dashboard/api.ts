@@ -32,6 +32,24 @@ import type {
 // Quota & Usage Data
 // ----------------------------------------------------------------------------
 
+export async function getDailyCacheRate(username?: string) {
+  const { data } = await api.get<{
+    success: boolean
+    message?: string
+    data?: {
+      cache_rate?: number
+      no_requests?: boolean
+      cache_reset_at: number
+    }
+  }>('/api/data/cache-rate', {
+    params: username ? { username } : undefined,
+    skipBusinessError: true,
+    skipErrorHandler: true,
+  })
+  if (!data.success || !data.data) throw new Error(data.message)
+  return data.data
+}
+
 // Get user quota data within a time range
 // Admin users get all users' data by default.
 export async function getUserQuotaDates(
@@ -40,14 +58,16 @@ export async function getUserQuotaDates(
     end_timestamp: number
     default_time?: string
     username?: string
+    include_cache_rate?: boolean
   },
   isAdmin = false
 ) {
   const endpoint = isAdmin ? '/api/data' : '/api/data/self'
-  const res = await api.get<{ success: boolean; data: QuotaDataItem[] }>(
-    endpoint,
-    { params }
-  )
+  const res = await api.get<{
+    success: boolean
+    data: QuotaDataItem[]
+    cache_rate?: number
+  }>(endpoint, { params })
   return res.data
 }
 

@@ -22,6 +22,7 @@ import {
   Layers,
   Gauge,
   Zap,
+  Database,
   Flame,
   TrendingUp,
   Activity,
@@ -38,10 +39,15 @@ interface StatCardConfig {
   description: string
   icon: LucideIcon
   iconTone: IconBadgeTone
-  getValue: (stat: Record<string, number>, days?: number) => number
+  getValue: (
+    stat: Record<string, number | undefined>,
+    timeRangeMinutes?: number
+  ) => number | undefined
 }
 
-export function useModelStatCardsConfig(): StatCardConfig[] {
+export function useModelStatCardsConfig(
+  selectedUsername?: string
+): StatCardConfig[] {
   const { t } = useTranslation()
 
   return [
@@ -86,6 +92,14 @@ export function useModelStatCardsConfig(): StatCardConfig[] {
       iconTone: 'warning',
       getValue: (stat, timeRangeMinutes = 1) =>
         safeDivide(stat?.tpm ?? 0, timeRangeMinutes),
+    },
+    {
+      key: 'cacheRate',
+      title: t("Today's cache rate"),
+      description: selectedUsername || t('My cached input share'),
+      icon: Database,
+      iconTone: 'chart-3',
+      getValue: (stat) => stat.cacheRate,
     },
   ]
 }
