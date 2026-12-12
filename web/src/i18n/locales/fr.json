@@ -689,7 +689,6 @@
     "Cache mode": "Mode de cache",
     "Cache pricing": "Tarification du cache",
     "Today's cache rate": "Taux de cache du jour",
-    "Your cache rate is the share of input tokens read from cache for each model since midnight server time.": "Pour chaque modèle, votre taux correspond à la part des tokens d’entrée lus depuis le cache depuis minuit, heure du serveur.",
     "Cache ratio": "Ratio de cache",
     "Cache Read": "Lecture du cache",
     "Cache rate": "Taux de cache",

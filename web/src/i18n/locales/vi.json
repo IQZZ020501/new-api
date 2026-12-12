@@ -689,7 +689,6 @@
     "Cache mode": "Chế độ bộ đệm",
     "Cache pricing": "Giá bộ nhớ đệm",
     "Today's cache rate": "Tỷ lệ cache hôm nay",
-    "Your cache rate is the share of input tokens read from cache for each model since midnight server time.": "Với từng mô hình, tỷ lệ này là phần token đầu vào của bạn được đọc từ cache kể từ 0 giờ hôm nay theo giờ máy chủ.",
     "Cache ratio": "Tỷ lệ bộ nhớ đệm",
     "Cache Read": "Đọc bộ nhớ đệm",
     "Cache rate": "Tỷ lệ cache",

@@ -44,20 +44,15 @@ const colors: Record<ModelHealth, string> = {
 
 const emptyHours = Array<null>(24).fill(null)
 
+const columns =
+  'lg:grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.75fr)_minmax(0,1.55fr)_repeat(3,minmax(0,0.65fr))] lg:items-center lg:gap-4'
+
 export function ModelStatusList({
   snapshot,
-  showMyCacheRate,
 }: {
   snapshot: ChannelStatusSnapshot
-  showMyCacheRate: boolean
 }) {
   const { t } = useTranslation()
-  const columns = cn(
-    'lg:grid lg:items-center lg:gap-4',
-    showMyCacheRate
-      ? 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.75fr)_minmax(0,1.55fr)_repeat(4,minmax(0,0.65fr))]'
-      : 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,0.75fr)_minmax(0,1.55fr)_repeat(3,minmax(0,0.65fr))]'
-  )
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<ModelHealth | 'all'>('all')
   const { visible, counts } = useMemo(
@@ -167,9 +162,6 @@ export function ModelStatusList({
           <span>{t('This hour')}</span>
           <span>{t('Last 24 hours')}</span>
           <span className='text-end'>{t('Success rate')}</span>
-          {showMyCacheRate && (
-            <span className='text-end'>{t("Today's cache rate")}</span>
-          )}
           <span className='text-end'>{t('Average latency')}</span>
           <span className='text-end'>{t('Throughput')}</span>
         </div>
@@ -199,26 +191,11 @@ export function ModelStatusList({
                 ...row.channels,
               })
             }
-            const measurements: [string, string, string?][] = [
+            const measurements: [string, string][] = [
               [
                 t('Success rate'),
                 metrics ? formatUptimePct(metrics.success_rate) : '—',
               ],
-            ]
-            if (showMyCacheRate) {
-              let rate = '—'
-              if (row.my_cache_no_requests) {
-                rate = '0%'
-              } else if (row.my_cache_rate != null) {
-                rate = formatUptimePct(row.my_cache_rate)
-              }
-              measurements.push([
-                t("Today's cache rate"),
-                rate,
-                row.my_cache_no_requests ? t('No requests yet') : undefined,
-              ])
-            }
-            measurements.push(
               [
                 t('Average latency'),
                 metrics ? formatLatency(metrics.avg_latency_ms) : '—',
@@ -226,8 +203,8 @@ export function ModelStatusList({
               [
                 t('Throughput'),
                 metrics ? formatThroughput(metrics.avg_tps) : '—',
-              ]
-            )
+              ],
+            ]
             return (
               <li
                 key={row.model_name}
@@ -296,15 +273,8 @@ export function ModelStatusList({
                     ))}
                   </div>
                 </div>
-                <dl
-                  className={cn(
-                    'col-span-full grid gap-3 lg:contents',
-                    showMyCacheRate
-                      ? 'grid-cols-2 min-[375px]:grid-cols-4'
-                      : 'grid-cols-3'
-                  )}
-                >
-                  {measurements.map(([label, value, note]) => (
+                <dl className='col-span-full grid grid-cols-3 gap-3 lg:contents'>
+                  {measurements.map(([label, value]) => (
                     <div key={label} className='min-w-0 lg:text-end'>
                       <dt className='text-muted-foreground mb-1 text-xs lg:sr-only'>
                         {label}
@@ -316,11 +286,6 @@ export function ModelStatusList({
                         )}
                       >
                         {value}
-                        {note && (
-                          <span className='text-muted-foreground block text-xs'>
-                            {note}
-                          </span>
-                        )}
                       </dd>
                     </div>
                   ))}
@@ -333,11 +298,7 @@ export function ModelStatusList({
       <p className='text-muted-foreground text-xs leading-relaxed'>
         {t(
           'Hourly success rates are healthy at 90% or above, degraded from 70% to below 90%, and unhealthy below 70%. Gray indicates no samples.'
-        )}{' '}
-        {showMyCacheRate &&
-          t(
-            'Your cache rate is the share of input tokens read from cache for each model since midnight server time.'
-          )}
+        )}
       </p>
     </section>
   )

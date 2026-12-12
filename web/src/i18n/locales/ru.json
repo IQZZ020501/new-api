@@ -689,7 +689,6 @@
     "Cache mode": "Режим кэша",
     "Cache pricing": "Цены кэша",
     "Today's cache rate": "Кэш за сегодня",
-    "Your cache rate is the share of input tokens read from cache for each model since midnight server time.": "Для каждой модели показана доля ваших входных токенов, прочитанных из кэша с полуночи по времени сервера.",
     "Cache ratio": "Коэффициент кэша",
     "Cache Read": "Чтение кэша",
     "Cache rate": "Кэш, %",

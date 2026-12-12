@@ -49,13 +49,10 @@ const disabled: ChannelStatusRow = {
   enabled: false,
 }
 
-function renderModels(models: ChannelStatusRow[], signedIn = true) {
+function renderModels(models: ChannelStatusRow[]) {
   return renderToStaticMarkup(
     <I18nextProvider i18n={i18n}>
-      <ModelStatusList
-        snapshot={{ models, updated_at: 1800000000 }}
-        showMyCacheRate={signedIn}
-      />
+      <ModelStatusList snapshot={{ models, updated_at: 1800000000 }} />
     </I18nextProvider>
   )
 }
@@ -100,27 +97,16 @@ describe('Channel status', () => {
     const html = renderModels([active])
     assert.match(html, /1 of 2 channels enabled/)
     assert.match(html, /98.00%/)
-    assert.match(html, /97\.86%/)
     assert.match(html, /· 0.00%/)
     assert.match(html, /360ms/)
     assert.match(html, /61.0 t\/s/)
   })
-  test('distinguishes no calls today from misses and unavailable usage', () => {
+  test('omits personal cache rates and their notes even when the API returns them', () => {
     const html = renderModels([
-      { ...active, my_cache_rate: undefined },
-      { ...idle, my_cache_rate: 0 },
-      { ...disabled, my_cache_rate: 0, my_cache_no_requests: true },
+      active,
+      { ...idle, my_cache_rate: 0, my_cache_no_requests: true },
     ])
-      .replaceAll(/<[^>]+>/g, '')
-      .replaceAll('&#x27;', "'")
-    assert.match(html, /Today's cache rate—/)
-    assert.match(html, /Today's cache rate0\.00%/)
-    assert.match(html, /Today's cache rate0%\s*No requests yet/)
-    assert.equal(html.match(/No requests yet/g)?.length, 1)
-  })
-  test('hides personal cache rates when signed out and keeps channel health visible', () => {
-    const html = renderModels([active], false)
-    assert.doesNotMatch(html, /cache rate|97\.86%/i)
+    assert.doesNotMatch(html, /cache rate|97\.86%|No requests yet/i)
     assert.match(html, /98\.00%/)
   })
   test('shows enabled models without traffic and a distinct state for an empty catalog', () => {

@@ -24,7 +24,6 @@ import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { cacheRateRefreshInterval } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -37,8 +36,7 @@ export function ChannelStatus() {
   const { data, isFetching, isLoading, isError, refetch } = useQuery({
     queryKey: ['channel-status', user?.id, user?.role, user?.group],
     queryFn: getChannelStatus,
-    refetchInterval: (query) =>
-      cacheRateRefreshInterval(query.state.data?.cache_reset_at),
+    refetchInterval: 60_000,
     refetchOnWindowFocus: 'always',
     staleTime: 0,
     retry: 1,
@@ -114,12 +112,7 @@ export function ChannelStatus() {
                 : t('Failed to load channel status')}
             </p>
           )}
-          {data && (
-            <ModelStatusList
-              snapshot={data}
-              showMyCacheRate={Boolean(user?.id)}
-            />
-          )}
+          {data && <ModelStatusList snapshot={data} />}
         </PageTransition>
       </main>
     </PublicLayout>

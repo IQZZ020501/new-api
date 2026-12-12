@@ -689,7 +689,6 @@
     "Cache mode": "緩存模式",
     "Cache pricing": "緩存定價",
     "Today's cache rate": "今日快取率",
-    "Your cache rate is the share of input tokens read from cache for each model since midnight server time.": "每個模型只統計你從伺服器時間今日零點起的呼叫。快取率為讀取快取的 Token 數占全部輸入 Token 數的比例。",
     "Cache ratio": "緩存倍率",
     "Cache Read": "緩存讀取",
     "Cache rate": "快取率",
