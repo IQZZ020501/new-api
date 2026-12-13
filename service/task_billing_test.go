@@ -848,3 +848,38 @@ func TestSettle_NonPerCallBilling_AppliesAdaptorAdjustment(t *testing.T) {
 	require.NotNil(t, log)
 	assert.Equal(t, model.LogTypeRefund, log.Type)
 }
+
+func TestBillingSessionSettleCapsSubscriptionOverrunAndRecordsAppliedDelta(t *testing.T) {
+	truncate(t)
+
+	const userID, tokenID, subID = 33, 33, 33
+	seedUser(t, userID, 0)
+	seedToken(t, tokenID, userID, "sk-sub-overrun", 10000)
+	seedSubscription(t, subID, userID, 1000, 900)
+
+	relayInfo := &relaycommon.RelayInfo{
+		UserId:   userID,
+		TokenId:  tokenID,
+		TokenKey: "sk-sub-overrun",
+	}
+	subFunding := &SubscriptionFunding{
+		userId:         userID,
+		subscriptionId: subID,
+		preConsumed:    200,
+	}
+	session := &BillingSession{
+		relayInfo:        relayInfo,
+		funding:          subFunding,
+		preConsumedQuota: 200,
+	}
+
+	// Actual quota 600 => delta +400, but subscription only has 100 left before hitting 1000.
+	err := session.Settle(600)
+	require.NoError(t, err)
+	assert.EqualValues(t, 100, relayInfo.SubscriptionPostDelta)
+
+	var updatedSub model.UserSubscription
+	require.NoError(t, model.DB.Where("id = ?", subID).First(&updatedSub).Error)
+	assert.EqualValues(t, 1000, updatedSub.AmountUsed)
+	assert.Equal(t, 10000-400, getTokenRemainQuota(t, tokenID))
+}

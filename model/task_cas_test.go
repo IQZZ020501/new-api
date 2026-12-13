@@ -256,3 +256,57 @@ func TestUpdateWithStatus_ConcurrentWinner(t *testing.T) {
 	}
 	assert.Equal(t, 1, winCount, "exactly one goroutine should win the CAS")
 }
+
+func TestUnfinishedTaskQueriesUseStatusRangesAndInclude100PercentInProgress(t *testing.T) {
+	truncateTables(t)
+
+	oldSubmit := time.Now().Add(-2 * time.Hour).Unix()
+	recentSubmit := time.Now().Unix()
+
+	tasks := []*Task{
+		{TaskID: "t_empty", Status: "", Progress: "0%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_unknown", Status: TaskStatusUnknown, Progress: "0%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_not_start", Status: TaskStatusNotStart, Progress: "0%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_submitted", Status: TaskStatusSubmitted, Progress: "10%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_queued", Status: TaskStatusQueued, Progress: "20%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_in_progress_100", Status: TaskStatusInProgress, Progress: "100%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_recent_in_progress", Status: TaskStatusInProgress, Progress: "50%", SubmitTime: recentSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_success", Status: TaskStatusSuccess, Progress: "100%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+		{TaskID: "t_failure", Status: TaskStatusFailure, Progress: "0%", SubmitTime: oldSubmit, Data: json.RawMessage(`{}`)},
+	}
+	for _, task := range tasks {
+		insertTask(t, task)
+	}
+
+	assert.True(t, HasUnfinishedSyncTasks())
+
+	unfinished := GetAllUnFinishSyncTasks(20)
+	gotIDs := make([]string, 0, len(unfinished))
+	for _, task := range unfinished {
+		gotIDs = append(gotIDs, task.TaskID)
+	}
+	assert.ElementsMatch(t, []string{
+		"t_empty",
+		"t_unknown",
+		"t_not_start",
+		"t_submitted",
+		"t_queued",
+		"t_in_progress_100",
+		"t_recent_in_progress",
+	}, gotIDs)
+
+	cutoff := time.Now().Add(-1 * time.Hour).Unix()
+	timedOut := GetTimedOutUnfinishedTasks(cutoff, 20)
+	timedOutIDs := make([]string, 0, len(timedOut))
+	for _, task := range timedOut {
+		timedOutIDs = append(timedOutIDs, task.TaskID)
+	}
+	assert.ElementsMatch(t, []string{
+		"t_empty",
+		"t_unknown",
+		"t_not_start",
+		"t_submitted",
+		"t_queued",
+		"t_in_progress_100",
+	}, timedOutIDs)
+}

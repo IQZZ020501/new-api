@@ -199,3 +199,41 @@ func TestAdminResetPlanSubscriptionsNoMatchSucceeds(t *testing.T) {
 	assert.Zero(t, result.UserCount)
 	assert.Empty(t, result.AffectedUserIds)
 }
+
+func TestSettleUserSubscriptionDelta(t *testing.T) {
+	truncateTables(t)
+
+	now := GetDBTimestamp()
+	seedSubscriptionResetSub(t, &UserSubscription{
+		Id: 9701, UserId: 501, PlanId: 1, AmountTotal: 1000, AmountUsed: 800,
+		StartTime: now - 3600, EndTime: now + 3600, Status: "active",
+	})
+	seedSubscriptionResetSub(t, &UserSubscription{
+		Id: 9702, UserId: 502, PlanId: 1, AmountTotal: 0, AmountUsed: 500,
+		StartTime: now - 3600, EndTime: now + 3600, Status: "active",
+	})
+
+	// Overrun fills finite subscription to AmountTotal and returns actual applied amount.
+	applied, err := SettleUserSubscriptionDelta(9701, 450)
+	require.NoError(t, err)
+	assert.EqualValues(t, 200, applied)
+	assert.EqualValues(t, 1000, getSubscriptionResetSub(t, 9701).AmountUsed)
+
+	// Already exhausted subscription applies 0 without failing.
+	applied, err = SettleUserSubscriptionDelta(9701, 50)
+	require.NoError(t, err)
+	assert.EqualValues(t, 0, applied)
+	assert.EqualValues(t, 1000, getSubscriptionResetSub(t, 9701).AmountUsed)
+
+	// Refund larger than AmountUsed floors at zero.
+	applied, err = SettleUserSubscriptionDelta(9701, -1500)
+	require.NoError(t, err)
+	assert.EqualValues(t, -1000, applied)
+	assert.EqualValues(t, 0, getSubscriptionResetSub(t, 9701).AmountUsed)
+
+	// Unlimited subscription (AmountTotal == 0) applies full delta.
+	applied, err = SettleUserSubscriptionDelta(9702, 750)
+	require.NoError(t, err)
+	assert.EqualValues(t, 750, applied)
+	assert.EqualValues(t, 1250, getSubscriptionResetSub(t, 9702).AmountUsed)
+}

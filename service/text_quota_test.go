@@ -1069,3 +1069,75 @@ func TestAppendToolSurchargeLogInfoWritesOnlyStructuredFields(t *testing.T) {
 	assert.NotContains(t, other, "image_generation_call")
 	assert.NotContains(t, other, "image_generation_call_price")
 }
+
+func TestTextQuotaSummaryHasBillableUsageClaudeCacheOnly(t *testing.T) {
+	tests := []struct {
+		name    string
+		summary textQuotaSummary
+		want    bool
+	}{
+		{
+			name:    "non-claude zero tokens is not billable",
+			summary: textQuotaSummary{CacheTokens: 100},
+			want:    false,
+		},
+		{
+			name:    "claude cache read only is billable",
+			summary: textQuotaSummary{IsClaudeUsageSemantic: true, CacheTokens: 100},
+			want:    true,
+		},
+		{
+			name:    "claude aggregate cache creation only is billable",
+			summary: textQuotaSummary{IsClaudeUsageSemantic: true, CacheCreationTokens: 100},
+			want:    true,
+		},
+		{
+			name:    "claude 5m cache creation only is billable",
+			summary: textQuotaSummary{IsClaudeUsageSemantic: true, CacheCreationTokens5m: 100},
+			want:    true,
+		},
+		{
+			name:    "claude 1h cache creation only is billable",
+			summary: textQuotaSummary{IsClaudeUsageSemantic: true, CacheCreationTokens1h: 100},
+			want:    true,
+		},
+		{
+			name:    "claude all zero tokens is not billable",
+			summary: textQuotaSummary{IsClaudeUsageSemantic: true},
+			want:    false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.summary.hasBillableUsage())
+		})
+	}
+}
+
+func TestCalculateTextQuotaSummaryOpenAICacheCreationInputTokens(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+
+	relayInfo := &relaycommon.RelayInfo{
+		OriginModelName: "gpt-test-cache-write",
+	}
+	relayInfo.PriceData.GroupRatioInfo.GroupRatio = 1
+	relayInfo.PriceData.ModelRatio = 1
+	relayInfo.PriceData.CompletionRatio = 1
+	relayInfo.PriceData.CacheCreationRatio = 2
+
+	usage := &dto.Usage{
+		PromptTokens:     100,
+		CompletionTokens: 0,
+		TotalTokens:      100,
+		PromptTokensDetails: dto.InputTokenDetails{
+			CacheCreationInputTokens: 40,
+		},
+	}
+
+	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
+	// Base prompt = 100 - 40 = 60 at 1x, cache creation = 40 at 2x => 140 quota.
+	assert.Equal(t, 40, summary.CacheCreationTokens)
+	assert.Equal(t, 140, summary.Quota)
+}

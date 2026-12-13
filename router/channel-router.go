@@ -33,6 +33,15 @@ func registerChannelRoutes(apiRouter *gin.RouterGroup) {
 			middleware.RequirePermission(route.permission),
 			route.handler,
 		)
+		// Also register the slashless collection path so GET /api/channel does not
+		// rely on Gin's trailing-slash redirect, which breaks when /api/channel-status
+		// splits the /api/channel prefix alongside /:mode/mj wildcard backtracking.
+		if route.path == "/" {
+			channelRoute.Handle(route.method, "",
+				middleware.RequirePermission(route.permission),
+				route.handler,
+			)
+		}
 	}
 }
 

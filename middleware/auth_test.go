@@ -249,3 +249,60 @@ func TestTryUserAuthCredentialClassification(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, databaseFailureResponse.Code)
 	assert.Contains(t, databaseFailureResponse.Body.String(), "AUTH_INTERNAL_ERROR")
 }
+
+func TestTokenAuthRejectsDeletedUserWithUnauthorized(t *testing.T) {
+	setupDashboardAuthMiddlewareTest(t)
+	gin.SetMode(gin.TestMode)
+	previousLogDB := model.LOG_DB
+	previousLogType := common.LogDatabaseType()
+	t.Setenv("LOG_SQL_DSN", "")
+	require.NoError(t, model.InitLogDB())
+	t.Cleanup(func() {
+		model.LOG_DB = previousLogDB
+		common.SetLogDatabaseType(previousLogType)
+	})
+	require.NoError(t, model.DB.AutoMigrate(&model.Token{}))
+
+	user := &model.User{
+		Username:    "self-deleted-user",
+		Password:    "password-placeholder",
+		Role:        common.RoleCommonUser,
+		Status:      common.UserStatusEnabled,
+		Group:       "default",
+		AffCode:     "deleted-user-aff",
+		AuthVersion: 1,
+	}
+	require.NoError(t, model.DB.Create(user).Error)
+
+	apiToken := &model.Token{
+		UserId:         user.Id,
+		Key:            "deleteduserapikey123456",
+		Name:           "orphaned-key",
+		Status:         common.TokenStatusEnabled,
+		RemainQuota:    1000,
+		UnlimitedQuota: true,
+		ExpiredTime:    -1,
+	}
+	require.NoError(t, model.DB.Create(apiToken).Error)
+	require.NoError(t, model.DB.Delete(user).Error)
+
+	router := gin.New()
+	router.GET("/relay", TokenAuth(), func(c *gin.Context) {
+		c.Status(http.StatusOK)
+	})
+	router.GET("/readonly", TokenAuthReadOnly(), func(c *gin.Context) {
+		c.Status(http.StatusOK)
+	})
+
+	for _, path := range []string{"/relay", "/readonly"} {
+		t.Run(path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req.Header.Set("Authorization", "Bearer sk-"+apiToken.Key)
+			rec := httptest.NewRecorder()
+
+			router.ServeHTTP(rec, req)
+
+			assert.Equal(t, http.StatusUnauthorized, rec.Code)
+		})
+	}
+}

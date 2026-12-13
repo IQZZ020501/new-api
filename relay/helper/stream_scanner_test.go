@@ -15,6 +15,8 @@ import (
 
 	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -570,4 +572,109 @@ func TestStreamScannerHandler_StreamStatus_ReplacesPreInitialized(t *testing.T) 
 
 	assert.Equal(t, relaycommon.StreamEndReasonDone, info.StreamStatus.EndReason)
 	assert.Equal(t, 0, info.StreamStatus.TotalErrorCount())
+}
+
+func TestStreamScannerHandler_WithFirstResponsePredicate(t *testing.T) {
+	t.Parallel()
+
+	pr, pw := io.Pipe()
+	t.Cleanup(func() {
+		_ = pr.Close()
+		_ = pw.Close()
+	})
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	resp := &http.Response{Body: pr}
+	info := relaycommon.GenRelayInfoOpenAI(c, &dto.GeneralOpenAIRequest{})
+	info.DisablePing = true
+
+	chunks := []string{
+		`data: {"choices":[{"delta":{"role":"assistant"}}]}`,
+		`data: {"choices":[{"delta":{"content":""}}]}`,
+		`data: {"choices":[{"delta":{"content":"hello"}}]}`,
+	}
+
+	pendingStates := make([]bool, 0, len(chunks))
+	chunkDone := make(chan struct{}, 1)
+	streamDone := make(chan struct{})
+	go func() {
+		StreamScannerHandler(c, resp, info, func(data string, sr *StreamResult) {
+			pendingStates = append(pendingStates, info.IsFirstResponsePending())
+			chunkDone <- struct{}{}
+		}, WithFirstResponsePredicate(func(data string) bool {
+			return strings.Contains(data, `"content":"hello"`)
+		}))
+		close(streamDone)
+	}()
+
+	for _, line := range chunks {
+		_, err := fmt.Fprintln(pw, line)
+		require.NoError(t, err)
+		select {
+		case <-chunkDone:
+		case <-time.After(2 * time.Second):
+			t.Fatal("timed out waiting for chunk")
+		}
+	}
+	_, err := fmt.Fprintln(pw, "data: [DONE]")
+	require.NoError(t, err)
+	require.NoError(t, pw.Close())
+
+	select {
+	case <-streamDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for stream completion")
+	}
+
+	require.Equal(t, []bool{true, true, false}, pendingStates)
+	assert.False(t, info.IsFirstResponsePending())
+	assert.True(t, info.FirstResponseTime.After(info.StartTime))
+}
+
+func TestClaudeChunkDataAvoidsExtraTrailingNewline(t *testing.T) {
+	t.Parallel()
+
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+
+	ClaudeChunkData(c, dto.ClaudeResponse{Type: "message_start"}, `{"type":"message_start"}`)
+
+	assert.Equal(t, "event: message_start\ndata: {\"type\":\"message_start\"}\n\n", recorder.Body.String())
+}
+
+func TestStreamErrorDataWritesProtocolEvent(t *testing.T) {
+	t.Parallel()
+
+	t.Run("claude format", func(t *testing.T) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+
+		apiErr := types.WithClaudeError(types.ClaudeError{
+			Type:    "overloaded_error",
+			Message: "Overloaded",
+		}, http.StatusServiceUnavailable)
+		StreamErrorData(c, types.RelayFormatClaude, apiErr)
+
+		body := recorder.Body.String()
+		assert.Contains(t, body, "event: error\n")
+		assert.Contains(t, body, `"overloaded_error"`)
+		assert.NotContains(t, body, "[DONE]")
+	})
+
+	t.Run("openai format", func(t *testing.T) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+
+		apiErr := types.NewOpenAIError(fmt.Errorf("upstream failed"), types.ErrorCodeBadResponseBody, http.StatusBadGateway)
+		StreamErrorData(c, types.RelayFormatOpenAI, apiErr)
+
+		body := recorder.Body.String()
+		assert.Contains(t, body, `"error"`)
+		assert.Contains(t, body, "data: [DONE]")
+	})
 }

@@ -9,6 +9,8 @@ import (
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/shopspring/decimal"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Claude Sonnet-style tiered expression: standard vs long-context
@@ -655,6 +657,39 @@ func TestBuildTieredTokenParams_Len_Claude(t *testing.T) {
 	if params.P != 5000 {
 		t.Fatalf("P = %f, want 5000 (no subtraction for Claude)", params.P)
 	}
+}
+
+func TestBuildTieredTokenParams_ClaudeUnsplitCacheCreationDefaultsTo5m(t *testing.T) {
+	expr := `tier("base", p * 3 + c * 15 + cr * 0.3 + cc * 3.75 + cc1h * 6)`
+	usedVars := billingexpr.UsedVars(expr)
+
+	unsplit := &dto.Usage{
+		PromptTokens:     1000,
+		CompletionTokens: 200,
+		UsageSemantic:    "anthropic",
+		PromptTokensDetails: dto.InputTokenDetails{
+			CachedTokens:         300,
+			CachedCreationTokens: 500,
+		},
+	}
+	params := BuildTieredTokenParams(unsplit, true, usedVars)
+	require.Equal(t, float64(500), params.CC)
+	assert.Equal(t, float64(0), params.CC1h)
+	assert.Equal(t, float64(1800), params.Len)
+
+	partial := &dto.Usage{
+		PromptTokens:     1000,
+		CompletionTokens: 200,
+		UsageSemantic:    "anthropic",
+		PromptTokensDetails: dto.InputTokenDetails{
+			CachedCreationTokens: 500,
+		},
+		ClaudeCacheCreation5mTokens: 100,
+		ClaudeCacheCreation1hTokens: 150,
+	}
+	partialParams := BuildTieredTokenParams(partial, true, usedVars)
+	assert.Equal(t, float64(350), partialParams.CC)
+	assert.Equal(t, float64(150), partialParams.CC1h)
 }
 
 func TestBuildTieredTokenParams_Len_TierCondition(t *testing.T) {

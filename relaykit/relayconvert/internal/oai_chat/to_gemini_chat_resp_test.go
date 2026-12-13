@@ -110,3 +110,51 @@ func TestStreamResponseOpenAI2GeminiMapsToolCallFinishReasonAndUsage(t *testing.
 func geminiRespPtr[T any](value T) *T {
 	return &value
 }
+
+func TestOpenAI2GeminiPopulatesCachedContentTokenCount(t *testing.T) {
+	t.Run("non-stream reads prompt_tokens_details cached tokens", func(t *testing.T) {
+		resp := ResponseOpenAI2Gemini(&dto.OpenAITextResponse{
+			Model: "gpt-test",
+			Usage: dto.Usage{
+				PromptTokens:     20,
+				CompletionTokens: 5,
+				TotalTokens:      25,
+				PromptTokensDetails: dto.InputTokenDetails{
+					CachedTokens: 12,
+				},
+			},
+		}, nil)
+
+		assert.Equal(t, 12, resp.UsageMetadata.CachedContentTokenCount)
+	})
+
+	t.Run("stream reads input_tokens_details fallback and clamps negative", func(t *testing.T) {
+		resp := StreamResponseOpenAI2Gemini(&dto.ChatCompletionsStreamResponse{
+			Choices: []dto.ChatCompletionsStreamResponseChoice{
+				{FinishReason: geminiRespPtr("stop")},
+			},
+			Usage: &dto.Usage{
+				PromptTokens:       20,
+				CompletionTokens:   5,
+				TotalTokens:        25,
+				InputTokensDetails: &dto.InputTokenDetails{CachedTokens: 7},
+			},
+		}, &convmeta.Values{})
+		require.NotNil(t, resp)
+		assert.Equal(t, 7, resp.UsageMetadata.CachedContentTokenCount)
+
+		negative := StreamResponseOpenAI2Gemini(&dto.ChatCompletionsStreamResponse{
+			Choices: []dto.ChatCompletionsStreamResponseChoice{
+				{FinishReason: geminiRespPtr("stop")},
+			},
+			Usage: &dto.Usage{
+				PromptTokens: 20,
+				PromptTokensDetails: dto.InputTokenDetails{
+					CachedTokens: -4,
+				},
+			},
+		}, &convmeta.Values{})
+		require.NotNil(t, negative)
+		assert.Equal(t, 0, negative.UsageMetadata.CachedContentTokenCount)
+	})
+}

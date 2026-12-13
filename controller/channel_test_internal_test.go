@@ -367,3 +367,23 @@ func TestTestAllChannelsRejectsExistingActiveTask(t *testing.T) {
 	require.Contains(t, recorder.Body.String(), existing.TaskID)
 	require.Contains(t, recorder.Body.String(), "已有通道测试任务正在运行或等待中")
 }
+
+func TestBuildTestRequestUsesMaxCompletionTokensForGPT6(t *testing.T) {
+	channel := &model.Channel{Type: constant.ChannelTypeOpenAI}
+
+	for _, modelName := range []string{"gpt-6-astra", "gpt-6-sol", "gpt-6.1-sol", "gpt-6.3-astra"} {
+		t.Run(modelName, func(t *testing.T) {
+			req, ok := buildTestRequest(modelName, "", channel, false).(*dto.GeneralOpenAIRequest)
+			require.True(t, ok)
+			require.NotNil(t, req.MaxCompletionTokens)
+			assert.Equal(t, uint(16), *req.MaxCompletionTokens)
+			assert.Nil(t, req.MaxTokens)
+		})
+	}
+
+	legacyReq, ok := buildTestRequest("gpt-4o", "", channel, false).(*dto.GeneralOpenAIRequest)
+	require.True(t, ok)
+	require.NotNil(t, legacyReq.MaxTokens)
+	assert.Equal(t, uint(16), *legacyReq.MaxTokens)
+	assert.Nil(t, legacyReq.MaxCompletionTokens)
+}

@@ -138,3 +138,19 @@ func mustResponsesEventsFromChatChunk(t *testing.T, state *ChatToResponsesStream
 	require.NoError(t, err)
 	return events
 }
+
+func TestUsageFromChatUsagePreservesCacheCreationInputTokens(t *testing.T) {
+	usage := UsageFromChatUsage(&dto.Usage{
+		PromptTokens:     100,
+		CompletionTokens: 20,
+		TotalTokens:      120,
+		PromptTokensDetails: dto.InputTokenDetails{
+			CacheCreationInputTokens: 35,
+		},
+	})
+
+	require.NotNil(t, usage)
+	require.NotNil(t, usage.InputTokensDetails)
+	assert.Equal(t, 35, usage.InputTokensDetails.CacheCreationInputTokens)
+	assert.Equal(t, 35, usage.InputTokensDetails.CacheCreationTokensTotal())
+}

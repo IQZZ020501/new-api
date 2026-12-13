@@ -191,6 +191,8 @@ func TestGeneralOpenAIRequestGetSystemRoleName(t *testing.T) {
 		{name: "o1 mini stays system", model: "o1-mini", want: "system"},
 		{name: "o1 preview stays system", model: "o1-preview", want: "system"},
 		{name: "gpt 5 uses developer", model: "gpt-5", want: "developer"},
+		{name: "gpt 6 astra uses developer", model: "gpt-6-astra", want: "developer"},
+		{name: "gpt 6.3 astra snapshot uses developer", model: "gpt-6.3-astra-2026-10-01", want: "developer"},
 		{name: "omni is not o series", model: "omni-moderation-latest", want: "system"},
 	}
 
@@ -201,4 +203,205 @@ func TestGeneralOpenAIRequestGetSystemRoleName(t *testing.T) {
 			require.Equal(t, tt.want, req.GetSystemRoleName())
 		})
 	}
+}
+
+func TestGetOpenAIChatCapabilities(t *testing.T) {
+	tests := []struct {
+		name   string
+		model  string
+		effort string
+		want   OpenAIChatCapabilities
+	}{
+		{
+			name:  "gpt-4o keeps standard params",
+			model: "gpt-4o",
+			want: OpenAIChatCapabilities{
+				SupportsTemperature: true,
+				SupportsTopP:        true,
+				SupportsLogProbs:    true,
+			},
+		},
+		{
+			name:  "gpt-50 is not matched as gpt-5",
+			model: "gpt-50",
+			want: OpenAIChatCapabilities{
+				SupportsTemperature: true,
+				SupportsTopP:        true,
+				SupportsLogProbs:    true,
+			},
+		},
+		{
+			name:  "o1-mini uses max_completion_tokens without developer role or temperature",
+			model: "o1-mini",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       false,
+				SupportsTemperature:    false,
+				SupportsTopP:           true,
+				SupportsLogProbs:       true,
+			},
+		},
+		{
+			name:  "gpt-5.4 without effort supports sampling",
+			model: "gpt-5.4-2026-03-01",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+				SupportsTemperature:    true,
+				SupportsTopP:           true,
+				SupportsLogProbs:       true,
+			},
+		},
+		{
+			name:   "gpt-5.4 with effort disables sampling",
+			model:  "gpt-5.4",
+			effort: "high",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:  "gpt-6-astra always disables sampling",
+			model: "gpt-6-astra",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:  "gpt-6-sol without effort supports sampling",
+			model: "gpt-6-sol-2026-09-01",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+				SupportsTemperature:    true,
+				SupportsTopP:           true,
+				SupportsLogProbs:       true,
+			},
+		},
+		{
+			name:   "gpt-6-luna with effort disables sampling",
+			model:  "gpt-6-luna",
+			effort: "medium",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:  "gpt-6.1-terra default effort disables sampling",
+			model: "gpt-6.1-terra",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:   "gpt-6.1-terra explicit none enables sampling",
+			model:  "gpt-6.1-terra-2026-10-01",
+			effort: "none",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+				SupportsTemperature:    true,
+				SupportsTopP:           true,
+				SupportsLogProbs:       true,
+			},
+		},
+		{
+			name:   "gpt-6.1-sol never supports sampling even with none",
+			model:  "gpt-6.1-sol",
+			effort: "none",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:   "gpt-6.2-astra never supports sampling",
+			model:  "gpt-6.2-astra",
+			effort: "none",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:   "gpt-6.2-sol never supports sampling",
+			model:  "gpt-6.2-sol",
+			effort: "none",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:   "gpt-6.3-astra never supports sampling",
+			model:  "gpt-6.3-astra",
+			effort: "none",
+			want: OpenAIChatCapabilities{
+				UseMaxCompletionTokens: true,
+				UseDeveloperRole:       true,
+			},
+		},
+		{
+			name:  "non-date suffix is not treated as dated snapshot",
+			model: "gpt-6-sol-custom",
+			want: OpenAIChatCapabilities{
+				SupportsTemperature: true,
+				SupportsTopP:        true,
+				SupportsLogProbs:    true,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, GetOpenAIChatCapabilities(tt.model, tt.effort))
+		})
+	}
+}
+
+func TestInputTokenDetailsCacheCreationTokensTotal(t *testing.T) {
+	tests := []struct {
+		name    string
+		details InputTokenDetails
+		want    int
+	}{
+		{
+			name:    "cache_creation_input_tokens alone",
+			details: InputTokenDetails{CacheCreationInputTokens: 120},
+			want:    120,
+		},
+		{
+			name: "largest wins without double counting",
+			details: InputTokenDetails{
+				CachedCreationTokens:     80,
+				CacheWriteTokens:         150,
+				CacheCreationInputTokens: 120,
+			},
+			want: 150,
+		},
+		{
+			name: "negative values clamp to zero",
+			details: InputTokenDetails{
+				CachedCreationTokens:     -5,
+				CacheWriteTokens:         -10,
+				CacheCreationInputTokens: -3,
+			},
+			want: 0,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.details.CacheCreationTokensTotal())
+		})
+	}
+
+	var decoded InputTokenDetails
+	require.NoError(t, kitutil.Unmarshal([]byte(`{"cache_creation_input_tokens":64}`), &decoded))
+	assert.Equal(t, 64, decoded.CacheCreationInputTokens)
+	assert.Equal(t, 64, decoded.CacheCreationTokensTotal())
 }

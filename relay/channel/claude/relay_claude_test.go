@@ -1,12 +1,17 @@
 package claude
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert"
+	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -373,4 +378,128 @@ func TestOpenAIChatRequestToClaudeMessages_ClaudeOpus48ThinkingUsesAdaptiveHighE
 	require.Nil(t, claudeRequest.Temperature)
 	require.Nil(t, claudeRequest.TopP)
 	require.Nil(t, claudeRequest.TopK)
+}
+
+func TestHandleStartedStreamError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("before stream starts allows retry", func(t *testing.T) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "claude-sonnet-4-5"},
+			RelayFormat: types.RelayFormatClaude,
+		}
+		claudeInfo := &ClaudeResponseInfo{Usage: &dto.Usage{}}
+		streamErr := types.NewError(errors.New("upstream failed"), types.ErrorCodeBadResponseBody)
+
+		usage, err := HandleStartedStreamError(c, info, claudeInfo, false, streamErr)
+		assert.Nil(t, usage)
+		require.Same(t, streamErr, err)
+		assert.False(t, types.IsSkipRetryError(err))
+		assert.Empty(t, recorder.Body.String())
+	})
+
+	t.Run("started without output skips retry and lets relay emit error", func(t *testing.T) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "claude-sonnet-4-5"},
+			RelayFormat: types.RelayFormatClaude,
+		}
+		claudeInfo := &ClaudeResponseInfo{Usage: &dto.Usage{}}
+		streamErr := types.NewError(errors.New("overloaded"), types.ErrorCodeBadResponseBody)
+
+		usage, err := HandleStartedStreamError(c, info, claudeInfo, true, streamErr)
+		assert.Nil(t, usage)
+		require.Same(t, streamErr, err)
+		assert.True(t, types.IsSkipRetryError(err))
+		assert.Empty(t, recorder.Body.String())
+	})
+
+	t.Run("started with output writes SSE error and bills partial output", func(t *testing.T) {
+		recorder := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(recorder)
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		info := &relaycommon.RelayInfo{
+			ChannelMeta:  &relaycommon.ChannelMeta{UpstreamModelName: "claude-sonnet-4-5"},
+			RelayFormat:  types.RelayFormatClaude,
+			StreamStatus: relaycommon.NewStreamStatus(),
+		}
+		claudeInfo := &ClaudeResponseInfo{
+			Usage: &dto.Usage{
+				PromptTokens:     50,
+				CompletionTokens: 12,
+			},
+		}
+		claudeInfo.ResponseText.WriteString("partial streamed answer")
+		streamErr := types.WithClaudeError(types.ClaudeError{
+			Type:    "overloaded_error",
+			Message: "Overloaded",
+		}, http.StatusServiceUnavailable)
+
+		usage, err := HandleStartedStreamError(c, info, claudeInfo, true, streamErr)
+		require.Nil(t, err)
+		require.NotNil(t, usage)
+		assert.Equal(t, "anthropic", usage.UsageSemantic)
+		assert.Equal(t, relaycommon.StreamEndReasonHandlerStop, info.StreamStatus.EndReason)
+		assert.True(t, info.StreamStatus.HasErrors())
+		assert.Contains(t, recorder.Body.String(), "event: error\n")
+		assert.Contains(t, recorder.Body.String(), "overloaded_error")
+	})
+}
+
+func TestCompleteClaudeStreamUsagePreservesExplicitZeroPromptAndOutput(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	t.Run("fully cached prompt keeps zero input_tokens", func(t *testing.T) {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "claude-sonnet-4-5"},
+		}
+		info.SetEstimatePromptTokens(200)
+		claudeInfo := &ClaudeResponseInfo{
+			Done: true,
+			Usage: &dto.Usage{
+				PromptTokens:     0,
+				CompletionTokens: 15,
+				PromptTokensDetails: dto.InputTokenDetails{
+					CachedTokens: 200,
+				},
+			},
+		}
+		claudeInfo.ResponseText.WriteString("ok")
+
+		completeClaudeStreamUsage(c, info, claudeInfo)
+
+		assert.Equal(t, 0, claudeInfo.Usage.PromptTokens)
+		assert.Equal(t, 200, claudeInfo.Usage.PromptTokensDetails.CachedTokens)
+		assert.Equal(t, 15, claudeInfo.Usage.CompletionTokens)
+		assert.Equal(t, "anthropic", claudeInfo.Usage.UsageSemantic)
+	})
+
+	t.Run("refusal with empty output keeps zero output_tokens", func(t *testing.T) {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+		info := &relaycommon.RelayInfo{
+			ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "claude-sonnet-4-5"},
+		}
+		info.SetEstimatePromptTokens(50)
+		claudeInfo := &ClaudeResponseInfo{
+			Done: true,
+			Usage: &dto.Usage{
+				PromptTokens:     50,
+				CompletionTokens: 0,
+			},
+		}
+
+		completeClaudeStreamUsage(c, info, claudeInfo)
+
+		assert.Equal(t, 50, claudeInfo.Usage.PromptTokens)
+		assert.Equal(t, 0, claudeInfo.Usage.CompletionTokens)
+		assert.Equal(t, "anthropic", claudeInfo.Usage.UsageSemantic)
+	})
 }
