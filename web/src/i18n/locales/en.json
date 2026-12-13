@@ -768,7 +768,7 @@
     "Channel status": "Channel status",
     "Current status": "Current status",
     "Latest channel test: {{time}}": "Latest channel test: {{time}}",
-    "Based on channel tests and actual requests. Updates every minute.": "Based on channel tests and actual requests. Updates every minute.",
+    "Based on channel tests and actual requests. Updates every 30 minutes.": "Based on channel tests and actual requests. Updates every 30 minutes.",
     "Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.": "Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.",
     "Channel test": "Channel test",
     "Channel test completed": "Channel test completed",

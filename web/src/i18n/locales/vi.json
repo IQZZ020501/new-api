@@ -768,7 +768,7 @@
     "Channel status": "Trạng thái kênh",
     "Current status": "Trạng thái hiện tại",
     "Latest channel test: {{time}}": "Lần kiểm tra kênh gần nhất: {{time}}",
-    "Based on channel tests and actual requests. Updates every minute.": "Dựa trên kiểm tra kênh và yêu cầu thực tế. Cập nhật mỗi phút.",
+    "Based on channel tests and actual requests. Updates every 30 minutes.": "Dựa trên kiểm tra kênh và yêu cầu thực tế. Cập nhật mỗi 30 phút.",
     "Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.": "Trạng thái hiện tại dùng lần kiểm tra gần nhất của từng kênh trong 24 giờ; kết quả thành công và thất bại xen kẽ được hiển thị là suy giảm. Khi không có kiểm tra gần đây, trạng thái dựa trên yêu cầu trong giờ hiện tại. Mỗi giờ ưu tiên yêu cầu thực tế và dùng kết quả kiểm tra kênh khi không có yêu cầu; các chỉ số tổng hợp ưu tiên yêu cầu thực tế khi có dữ liệu.",
     "Channel test": "Kiểm tra kênh",
     "Channel test completed": "Kiểm tra kênh hoàn tất",

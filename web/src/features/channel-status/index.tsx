@@ -36,9 +36,9 @@ export function ChannelStatus() {
   const { data, isFetching, isLoading, isError, refetch } = useQuery({
     queryKey: ['channel-status', user?.id, user?.role, user?.group],
     queryFn: getChannelStatus,
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: 'always',
-    staleTime: 0,
+    refetchInterval: 30 * 60_000,
+    refetchOnWindowFocus: true,
+    staleTime: 30_000,
     retry: 1,
   })
   const updated = data && new Date(data.updated_at * 1000)
@@ -60,7 +60,7 @@ export function ChannelStatus() {
               </div>
               <p className='text-muted-foreground mt-2 text-sm'>
                 {t(
-                  'Based on channel tests and actual requests. Updates every minute.'
+                  'Based on channel tests and actual requests. Updates every 30 minutes.'
                 )}
               </p>
             </div>

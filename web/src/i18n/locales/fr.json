@@ -768,7 +768,7 @@
     "Channel status": "État des canaux",
     "Current status": "État actuel",
     "Latest channel test: {{time}}": "Dernier test de canal : {{time}}",
-    "Based on channel tests and actual requests. Updates every minute.": "Basé sur les tests des canaux et les requêtes réelles. Mise à jour chaque minute.",
+    "Based on channel tests and actual requests. Updates every 30 minutes.": "Basé sur les tests des canaux et les requêtes réelles. Mise à jour toutes les 30 minutes.",
     "Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.": "L’état actuel utilise le dernier test de chaque canal dans les 24 heures ; les résultats mixtes indiquent un état dégradé. Sans test récent, il repose sur les requêtes de l’heure en cours. Chaque heure privilégie les requêtes réelles et se replie sur les tests de canal ; les indicateurs récapitulatifs utilisent les requêtes réelles lorsqu’elles sont disponibles.",
     "Channel test": "Test du canal",
     "Channel test completed": "Test du canal terminé",

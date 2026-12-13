@@ -768,7 +768,7 @@
     "Channel status": "Состояние каналов",
     "Current status": "Текущее состояние",
     "Latest channel test: {{time}}": "Последний тест канала: {{time}}",
-    "Based on channel tests and actual requests. Updates every minute.": "На основе тестов каналов и реальных запросов. Обновление каждую минуту.",
+    "Based on channel tests and actual requests. Updates every 30 minutes.": "На основе тестов каналов и реальных запросов. Обновление каждые 30 минут.",
     "Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.": "Текущее состояние определяется последним тестом каждого канала за 24 часа; смешанные результаты означают ухудшение. Без недавних тестов используются запросы текущего часа. Каждый час сначала учитывает реальные запросы, а при их отсутствии — результаты тестов канала; сводные показатели при наличии реальных запросов строятся по ним.",
     "Channel test": "Тест канала",
     "Channel test completed": "Тест канала завершён",
