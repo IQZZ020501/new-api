@@ -602,9 +602,24 @@ export function useChannelsColumns(
         accessorKey: 'id',
         header: t('ID'),
         meta: { mobileHidden: true },
-        cell: ({ row }) => {
-          const id = row.getValue('id') as number
-          return <TableId value={sensitiveVisible ? id : SENSITIVE_MASK} />
+        cell: ({ row, table }) => {
+          if (isTagAggregateRow(row.original)) {
+            return <span className='text-muted-foreground'>-</span>
+          }
+          const { pageIndex, pageSize } = table.getState().pagination
+          const displayIndex =
+            row.depth > 0
+              ? row.index + 1
+              : pageIndex * pageSize + row.index + 1
+          return (
+            <span
+              title={sensitiveVisible ? `ID: ${row.original.id}` : undefined}
+            >
+              <TableId
+                value={sensitiveVisible ? displayIndex : SENSITIVE_MASK}
+              />
+            </span>
+          )
         },
         size: 80,
       },

@@ -42,9 +42,11 @@ const SENSITIVE_MASK = '••••'
 function ChannelCardComponent({
   row,
   isSelected,
+  displayIndex,
 }: {
   row: Row<Channel>
   isSelected: boolean
+  displayIndex: number
 }) {
   const { t } = useTranslation()
   const { sensitiveVisible } = useChannels()
@@ -115,8 +117,13 @@ function ChannelCardComponent({
           <div className='flex min-w-0 flex-1 flex-col gap-3 overflow-hidden'>
             <div className='min-w-0 text-sm'>
               {!isTagRow && (
-                <div className={labelClass}>
-                  #{sensitiveVisible ? row.original.id : SENSITIVE_MASK}
+                <div
+                  className={labelClass}
+                  title={
+                    sensitiveVisible ? `ID: ${row.original.id}` : undefined
+                  }
+                >
+                  #{sensitiveVisible ? displayIndex : SENSITIVE_MASK}
                 </div>
               )}
               {nameCell}

@@ -420,9 +420,19 @@ export function ChannelsTable() {
       skeletonKeyPrefix='channel-skeleton'
       enableCardView
       viewModeStorageKey={CHANNELS_VIEW_MODE_STORAGE_KEY}
-      renderCard={(row, { isSelected }) => (
-        <ChannelCard row={row} isSelected={isSelected} />
-      )}
+      renderCard={(row, { isSelected }) => {
+        const displayIndex =
+          row.depth > 0
+            ? row.index + 1
+            : pagination.pageIndex * pagination.pageSize + row.index + 1
+        return (
+          <ChannelCard
+            row={row}
+            isSelected={isSelected}
+            displayIndex={displayIndex}
+          />
+        )
+      }}
       cardGridClassName='grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3'
       applyHeaderSize
       toolbarProps={{

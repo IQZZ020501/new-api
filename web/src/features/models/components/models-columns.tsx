@@ -95,9 +95,14 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
       accessorKey: 'id',
       header: t('ID'),
       meta: { mobileHidden: true },
-      cell: ({ row }) => {
-        const id = row.getValue('id') as number
-        return <TableId value={id} />
+      cell: ({ row, table }) => {
+        const { pageIndex, pageSize } = table.getState().pagination
+        const displayIndex = pageIndex * pageSize + row.index + 1
+        return (
+          <span title={`ID: ${row.original.id}`}>
+            <TableId value={displayIndex} />
+          </span>
+        )
       },
       size: 64,
     },
