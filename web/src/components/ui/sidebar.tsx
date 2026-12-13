@@ -696,7 +696,7 @@ function SidebarMenuSubButton({
     props: mergeProps<'a'>(
       {
         className: cn(
-          'text-muted-foreground hover:bg-muted/70 hover:text-foreground ring-sidebar-ring active:bg-muted active:text-foreground data-active:bg-muted data-active:text-foreground data-active:font-medium data-active:hover:bg-muted data-active:hover:text-foreground flex h-7.5 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-[8px] px-2.5 outline-hidden transition-colors group-data-[collapsible=icon]:hidden focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[13px] data-[size=sm]:text-xs [&>span:last-child]:truncate [&>svg]:size-3.5 [&>svg]:shrink-0',
+          'text-muted-foreground hover:bg-muted/70 hover:text-foreground ring-sidebar-ring active:bg-sidebar-accent active:text-sidebar-accent-foreground data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground data-active:font-medium data-active:hover:bg-sidebar-accent data-active:hover:text-sidebar-accent-foreground flex h-8 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-[10px] px-2.5 outline-hidden transition-colors group-data-[collapsible=icon]:hidden focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[size=md]:text-[13px] data-[size=sm]:text-xs [&>span:last-child]:truncate [&>svg]:size-3.5 [&>svg]:shrink-0',
           className
         ),
       },

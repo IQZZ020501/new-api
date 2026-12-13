@@ -171,10 +171,15 @@ export function LoginSessionsCard() {
 
   return (
     <>
-      <Card data-card-hover='false'>
-        <CardHeader>
-          <CardTitle>{t('Login sessions')}</CardTitle>
-          <CardDescription>
+      <Card
+        data-card-hover='false'
+        className='gap-0 overflow-hidden rounded-[24px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+      >
+        <CardHeader className='border-border/50 border-b px-5 py-4 !pb-4 sm:px-6 sm:py-5 sm:!pb-5'>
+          <CardTitle className='text-[17px] font-semibold tracking-[-0.015em] sm:text-[18px]'>
+            {t('Login sessions')}
+          </CardTitle>
+          <CardDescription className='text-xs sm:text-[13px]'>
             {t('Review and sign out devices currently using your account.')}
           </CardDescription>
           <CardAction>
@@ -184,6 +189,7 @@ export function LoginSessionsCard() {
               size='sm'
               disabled={!hasOtherSessions || revokeOthersMutation.isPending}
               onClick={() => setConfirmOthers(true)}
+              className='h-8 rounded-full px-3.5'
             >
               <HugeiconsIcon
                 icon={Logout01Icon}
@@ -194,7 +200,7 @@ export function LoginSessionsCard() {
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent>{sessionsContent}</CardContent>
+        <CardContent className='p-5 sm:p-6'>{sessionsContent}</CardContent>
       </Card>
 
       <LoginSessionDialogs

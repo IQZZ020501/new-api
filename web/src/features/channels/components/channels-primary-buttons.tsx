@@ -106,13 +106,13 @@ export function ChannelsPrimaryButtons() {
 
   return (
     <>
-      <div className='flex items-center gap-2'>
+      <div className='flex flex-wrap items-center gap-2'>
         {/* Desktop: Toggle switches visible */}
-        <div className='hidden items-center gap-2 rounded-md border px-3 py-1.5 sm:flex'>
-          <ListChecks className='text-muted-foreground h-4 w-4' />
+        <div className='bg-card hidden h-8 items-center gap-2 rounded-full px-3 shadow-[0_1px_4px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] sm:flex dark:ring-white/[0.08]'>
+          <ListChecks className='text-muted-foreground size-3.5' />
           <Label
             htmlFor='channel-batch-mode'
-            className='cursor-pointer text-sm'
+            className='cursor-pointer text-[13px] font-medium'
           >
             {t('Batch Operations')}
           </Label>
@@ -123,9 +123,12 @@ export function ChannelsPrimaryButtons() {
           />
         </div>
 
-        <div className='hidden items-center gap-2 rounded-md border px-3 py-1.5 sm:flex'>
-          <Tags className='text-muted-foreground h-4 w-4' />
-          <Label htmlFor='tag-mode' className='cursor-pointer text-sm'>
+        <div className='bg-card hidden h-8 items-center gap-2 rounded-full px-3 shadow-[0_1px_4px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] sm:flex dark:ring-white/[0.08]'>
+          <Tags className='text-muted-foreground size-3.5' />
+          <Label
+            htmlFor='tag-mode'
+            className='cursor-pointer text-[13px] font-medium'
+          >
             {t('Tag Mode')}
           </Label>
           <Switch
@@ -135,9 +138,12 @@ export function ChannelsPrimaryButtons() {
           />
         </div>
 
-        <div className='hidden items-center gap-2 rounded-md border px-3 py-1.5 sm:flex'>
-          <SortAsc className='text-muted-foreground h-4 w-4' />
-          <Label htmlFor='id-sort' className='cursor-pointer text-sm'>
+        <div className='bg-card hidden h-8 items-center gap-2 rounded-full px-3 shadow-[0_1px_4px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.06] sm:flex dark:ring-white/[0.08]'>
+          <SortAsc className='text-muted-foreground size-3.5' />
+          <Label
+            htmlFor='id-sort'
+            className='cursor-pointer text-[13px] font-medium'
+          >
             {t('Sort by ID')}
           </Label>
           <Switch
@@ -158,6 +164,7 @@ export function ChannelsPrimaryButtons() {
               }}
               size='sm'
               disabled={!canEditSensitive}
+              className='h-8 rounded-full px-3.5'
             >
               <Plus className='h-4 w-4' />
               <span className='max-sm:hidden'>{t('Create Channel')}</span>
@@ -173,10 +180,19 @@ export function ChannelsPrimaryButtons() {
 
         {/* More Actions */}
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant='outline' size='sm' />}>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant='outline'
+                size='icon'
+                className='size-8 rounded-full'
+                aria-label={t('More')}
+              />
+            }
+          >
             <MoreHorizontal className='h-4 w-4' />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align='end' className='w-56'>
+          <DropdownMenuContent align='end' className='w-56 rounded-2xl'>
             {/* Mobile-only: toggle switches */}
             <DropdownMenuCheckboxItem
               className='sm:hidden'

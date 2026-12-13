@@ -75,11 +75,11 @@ export function useUsersColumns(): ColumnDef<User>[] {
         return (
           <TableId
             value={row.getValue('id') as number}
-            className='w-[60px] text-sm'
+            className='w-[46px] text-sm'
           />
         )
       },
-      size: 80,
+      size: 54,
       meta: { mobileOrder: 10 },
     },
     {
@@ -91,9 +91,9 @@ export function useUsersColumns(): ColumnDef<User>[] {
         const remark = row.original.remark
 
         return (
-          <div className='flex min-w-[160px] flex-col gap-1'>
+          <div className='flex min-w-[130px] flex-col gap-1'>
             <div className='flex items-center gap-2'>
-              <LongText className='max-w-[140px] font-medium'>
+              <LongText className='max-w-[130px] font-medium'>
                 {username}
               </LongText>
               {remark && (
@@ -110,7 +110,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
               )}
             </div>
             {displayName && displayName !== username && (
-              <LongText className='text-muted-foreground max-w-[180px] text-xs'>
+              <LongText className='text-muted-foreground max-w-[140px] text-xs'>
                 {displayName}
               </LongText>
             )}
@@ -118,7 +118,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
         )
       },
       enableHiding: false,
-      size: 220,
+      size: 162,
       meta: { mobileTitle: true },
     },
     {
@@ -157,7 +157,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
         return value.includes(String(row.getValue(id)))
       },
       enableSorting: false,
-      size: 120,
+      size: 88,
       meta: { mobileBadge: true },
     },
     {
@@ -168,8 +168,8 @@ export function useUsersColumns(): ColumnDef<User>[] {
         const user = row.original
         return <UserQuotaCell used={user.used_quota} remaining={user.quota} />
       },
-      size: 300,
-      minSize: 260,
+      size: 188,
+      minSize: 175,
       meta: { mobileOrder: 40 },
     },
     {
@@ -188,7 +188,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
         const searchValue = String(value).toLowerCase()
         return group.includes(searchValue)
       },
-      size: 140,
+      size: 94,
       meta: { mobileOrder: 30 },
     },
     {
@@ -207,7 +207,9 @@ export function useUsersColumns(): ColumnDef<User>[] {
             {roleConfig.icon && (
               <roleConfig.icon size={16} className='text-muted-foreground' />
             )}
-            <span className='text-sm'>{t(roleConfig.labelKey)}</span>
+            <span className='text-sm whitespace-nowrap'>
+              {t(roleConfig.labelKey)}
+            </span>
           </div>
         )
       },
@@ -215,7 +217,7 @@ export function useUsersColumns(): ColumnDef<User>[] {
         return value.includes(String(row.getValue(id)))
       },
       enableSorting: false,
-      size: 120,
+      size: 90,
       meta: { mobileOrder: 20 },
     },
     {
@@ -228,67 +230,75 @@ export function useUsersColumns(): ColumnDef<User>[] {
         const inviterId = user.inviter_id || 0
 
         return (
-          <div className='flex max-w-full min-w-0 flex-wrap items-center gap-1 overflow-hidden'>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <StatusBadge
-                    label={`${t('Invited')}: ${affCount}`}
-                    variant='neutral'
-                    copyable={false}
-                    className='cursor-help'
-                  />
-                }
-              />
-              <TooltipContent>
-                <p className='text-xs'>{t('Number of users invited')}</p>
-              </TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <StatusBadge
-                    label={`${t('Revenue')}: ${formatQuota(affHistoryQuota)}`}
-                    variant='neutral'
-                    copyable={false}
-                    className='cursor-help'
-                  />
-                }
-              />
-              <TooltipContent>
-                <p className='text-xs'>{t('Total invitation revenue')}</p>
-              </TooltipContent>
-            </Tooltip>
-            {inviterId > 0 && (
+          <div className='flex min-w-0 flex-col gap-1'>
+            <div className='flex flex-wrap items-center gap-1'>
               <Tooltip>
                 <TooltipTrigger
                   render={
                     <StatusBadge
-                      label={`${t('Inviter')}: ${inviterId}`}
+                      label={`${t('Invited')}: ${affCount}`}
                       variant='neutral'
                       copyable={false}
+                      size='sm'
                       className='cursor-help'
                     />
                   }
                 />
                 <TooltipContent>
-                  <p className='text-xs'>
-                    {t('Invited by user ID')} {inviterId}
-                  </p>
+                  <p className='text-xs'>{t('Number of users invited')}</p>
                 </TooltipContent>
               </Tooltip>
-            )}
-            {inviterId === 0 && (
-              <StatusBadge
-                label={t('No Inviter')}
-                variant='neutral'
-                copyable={false}
-              />
-            )}
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <StatusBadge
+                      label={`${t('Revenue')}: ${formatQuota(affHistoryQuota)}`}
+                      variant='neutral'
+                      copyable={false}
+                      size='sm'
+                      className='cursor-help'
+                    />
+                  }
+                />
+                <TooltipContent>
+                  <p className='text-xs'>{t('Total invitation revenue')}</p>
+                </TooltipContent>
+              </Tooltip>
+            </div>
+            <div className='flex items-center'>
+              {inviterId > 0 ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <StatusBadge
+                        label={`${t('Inviter')}: ${inviterId}`}
+                        variant='neutral'
+                        copyable={false}
+                        size='sm'
+                        className='cursor-help'
+                      />
+                    }
+                  />
+                  <TooltipContent>
+                    <p className='text-xs'>
+                      {t('Invited by user ID')} {inviterId}
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <StatusBadge
+                  label={t('No Inviter')}
+                  variant='neutral'
+                  copyable={false}
+                  size='sm'
+                />
+              )}
+            </div>
           </div>
         )
       },
-      size: 240,
+      size: 188,
+      minSize: 180,
       enableSorting: false,
       meta: { mobileHidden: true },
     },
@@ -298,12 +308,12 @@ export function useUsersColumns(): ColumnDef<User>[] {
       cell: ({ row }) => {
         const ts = row.getValue('created_at') as number | undefined
         return (
-          <span className='text-muted-foreground text-sm'>
+          <span className='text-muted-foreground text-sm whitespace-nowrap tabular-nums'>
             {ts ? formatTimestamp(ts) : '-'}
           </span>
         )
       },
-      size: 180,
+      size: 156,
       meta: { mobileHidden: true },
     },
     {
@@ -312,18 +322,19 @@ export function useUsersColumns(): ColumnDef<User>[] {
       cell: ({ row }) => {
         const ts = row.getValue('last_login_at') as number | undefined
         return (
-          <span className='text-muted-foreground text-sm'>
+          <span className='text-muted-foreground text-sm whitespace-nowrap tabular-nums'>
             {ts ? formatTimestamp(ts) : '-'}
           </span>
         )
       },
-      size: 180,
+      size: 156,
       meta: { mobileHidden: true },
     },
     {
       id: 'actions',
       header: () => t('Actions'),
       cell: ({ row }) => <DataTableRowActions row={row} />,
+      size: 74,
       meta: { pinned: 'right' as const },
     },
   ]

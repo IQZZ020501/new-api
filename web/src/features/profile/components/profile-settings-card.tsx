@@ -49,15 +49,18 @@ export function ProfileSettingsCard({
 
   if (loading) {
     return (
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardHeader className='border-b p-3 !pb-3 sm:p-5 sm:!pb-5'>
+      <Card
+        data-card-hover='false'
+        className='gap-0 overflow-hidden rounded-[24px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+      >
+        <CardHeader className='border-border/50 border-b px-5 py-4 !pb-4 sm:px-6 sm:py-5 sm:!pb-5'>
           <Skeleton className='h-6 w-32' />
           <Skeleton className='mt-2 h-4 w-48' />
         </CardHeader>
-        <CardContent className='space-y-4 p-3 sm:p-5'>
-          <Skeleton className='h-10 w-full' />
+        <CardContent className='space-y-4 p-5 sm:p-6'>
+          <Skeleton className='h-10 w-full rounded-full' />
           {['bindings', 'preferences', 'notifications'].map((key) => (
-            <Skeleton key={key} className='h-20 w-full' />
+            <Skeleton key={key} className='h-16 w-full rounded-2xl' />
           ))}
         </CardContent>
       </Card>
@@ -68,25 +71,23 @@ export function ProfileSettingsCard({
     <TitledCard
       title={t('Settings')}
       description={t('Configure your account preferences and integrations')}
-      icon={<Settings className='h-4 w-4' />}
-      iconTone='info'
       disableHoverEffect
     >
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className='grid w-full grid-cols-2 items-stretch gap-1 rounded-xl p-1 group-data-horizontal/tabs:h-10'>
+        <TabsList className='bg-foreground/[0.06] grid w-full grid-cols-2 items-stretch gap-1 rounded-full p-1 group-data-horizontal/tabs:h-10 dark:bg-white/[0.08]'>
           <TabsTrigger
             value='bindings'
-            className='h-full gap-2 rounded-lg px-3 py-0 leading-none'
+            className='data-active:bg-card h-full gap-2 rounded-full px-3 py-0 text-[13px] leading-none font-medium data-active:shadow-xs'
           >
-            <Link2 className='h-4 w-4' />
+            <Link2 className='size-3.5' />
             <span className='hidden sm:inline'>{t('Account Bindings')}</span>
             <span className='sm:hidden'>{t('Bindings')}</span>
           </TabsTrigger>
           <TabsTrigger
             value='settings'
-            className='h-full gap-2 rounded-lg px-3 py-0 leading-none'
+            className='data-active:bg-card h-full gap-2 rounded-full px-3 py-0 text-[13px] leading-none font-medium data-active:shadow-xs'
           >
-            <Settings className='h-4 w-4' />
+            <Settings className='size-3.5' />
             <span className='hidden sm:inline'>
               {t('Settings & Preferences')}
             </span>
@@ -94,11 +95,11 @@ export function ProfileSettingsCard({
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value='bindings' className='mt-4 sm:mt-6'>
+        <TabsContent value='bindings' className='mt-4 sm:mt-5'>
           <AccountBindingsTab profile={profile} onUpdate={onProfileUpdate} />
         </TabsContent>
 
-        <TabsContent value='settings' className='mt-4 sm:mt-6'>
+        <TabsContent value='settings' className='mt-4 sm:mt-5'>
           <NotificationTab profile={profile} onUpdate={onProfileUpdate} />
         </TabsContent>
       </Tabs>

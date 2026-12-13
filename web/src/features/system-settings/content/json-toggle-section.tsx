@@ -165,7 +165,10 @@ export function JsonToggleSection({
     <SettingsAccordion value={value} title={title}>
       <Form {...form}>
         {/* eslint-disable-next-line react-hooks/refs */}
-        <SettingsForm onSubmit={form.handleSubmit(onSubmit)}>
+        <SettingsForm
+          onSubmit={form.handleSubmit(onSubmit)}
+          className='rounded-none bg-transparent p-0 shadow-none ring-0 sm:p-0 dark:ring-0'
+        >
           <SettingsPageFormActions
             onSave={form.handleSubmit(onSubmit)}
             isSaving={updateOption.isPending}

@@ -34,7 +34,7 @@ export function UsersPrimaryButtons() {
 
   return (
     <div className='flex gap-2'>
-      <Button size='sm' onClick={handleCreate}>
+      <Button size='sm' onClick={handleCreate} className='h-8 rounded-full px-3.5'>
         <Plus className='h-4 w-4' />
         {t('Add User')}
       </Button>

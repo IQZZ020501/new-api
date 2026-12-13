@@ -198,7 +198,7 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
 
         return badge
       },
-      size: 100,
+      size: 116,
       enableSorting: false,
     },
 
@@ -294,7 +294,8 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
           />
         )
       },
-      size: 100,
+      size: 185,
+      minSize: 150,
       enableSorting: false,
     },
 
@@ -315,7 +316,8 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
           />
         )
       },
-      size: 200,
+      size: 240,
+      minSize: 200,
       enableSorting: false,
     },
 
@@ -427,7 +429,7 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
         if (value.includes('no')) return syncOfficial !== 1
         return false
       },
-      size: 100,
+      size: 116,
       enableSorting: false,
     },
 
@@ -472,6 +474,7 @@ export function useModelsColumns(vendors: Vendor[] = []): ColumnDef<Model>[] {
       },
       enableSorting: false,
       enableHiding: false,
+      size: 88,
       meta: { pinned: 'right' as const },
     },
   ]

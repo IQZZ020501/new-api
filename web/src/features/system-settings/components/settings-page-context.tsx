@@ -127,6 +127,7 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
           variant={props.resetVariant ?? 'outline'}
           onClick={props.onReset}
           disabled={props.isResetDisabled || props.isSaving}
+          className='h-8 rounded-full px-3.5'
         >
           <RotateCcw data-icon='inline-start' />
           <span>{t(props.resetLabel ?? 'Reset')}</span>
@@ -138,6 +139,7 @@ export function SettingsPageFormActions(props: SettingsPageFormActionsProps) {
         size='sm'
         onClick={props.onSave}
         disabled={props.isSaving || props.isSaveDisabled}
+        className='h-8 rounded-full px-4'
       >
         <Save data-icon='inline-start' />
         <span>{t(saveLabel)}</span>

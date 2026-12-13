@@ -220,6 +220,7 @@ export function ProviderFormDialog(props: ProviderFormDialogProps) {
         <SettingsForm
           id={PROVIDER_FORM_ID}
           onSubmit={form.handleSubmit(onSubmit)}
+          className='rounded-none bg-transparent p-0 shadow-none ring-0 sm:p-0 dark:ring-0'
         >
           {/* Preset Selector (only for creating) */}
           {!isEditing && <PresetSelector form={form} />}

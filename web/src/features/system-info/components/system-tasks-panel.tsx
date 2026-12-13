@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
 import { ListChecks, RefreshCw } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ErrorState } from '@/components/error-state'
@@ -44,6 +45,12 @@ import { cn } from '@/lib/utils'
 
 const TASK_LIMIT = 20
 const ACTIVE_POLL_INTERVAL_MS = 8000
+const TASK_SKELETON_KEYS = [
+  'system-task-skeleton-1',
+  'system-task-skeleton-2',
+  'system-task-skeleton-3',
+  'system-task-skeleton-4',
+]
 
 const STATUS_VARIANT: Record<SystemTaskStatus, 'secondary' | 'destructive'> = {
   pending: 'secondary',
@@ -108,26 +115,26 @@ function SystemTasksTable(props: SystemTasksTableProps) {
   const { t, i18n } = useTranslation()
 
   return (
-    <div className='overflow-x-auto rounded-md border'>
-      <Table className='min-w-[900px]'>
+    <div className='bg-background/60 overflow-x-auto rounded-[18px] ring-1 ring-black/[0.05] dark:bg-white/[0.02] dark:ring-white/[0.07]'>
+      <Table className='min-w-[880px]'>
         <TableHeader>
-          <TableRow className='bg-muted/40 hover:bg-muted/40'>
-            <TableHead className='h-9 w-[260px] px-4 text-xs'>
+          <TableRow className='[background-color:var(--table-header)] hover:[background-color:var(--table-header)]'>
+            <TableHead className='h-10 w-[230px] px-4 text-xs font-medium'>
               {t('Type')}
             </TableHead>
-            <TableHead className='h-9 w-[130px] text-xs'>
+            <TableHead className='h-10 w-[110px] text-xs font-medium'>
               {t('Status')}
             </TableHead>
-            <TableHead className='h-9 w-[180px] text-xs'>
+            <TableHead className='h-10 w-[160px] text-xs font-medium'>
               {t('Progress')}
             </TableHead>
-            <TableHead className='h-9 min-w-[260px] text-xs'>
+            <TableHead className='h-10 min-w-[200px] text-xs font-medium'>
               {t('Executor')}
             </TableHead>
-            <TableHead className='h-9 w-[190px] text-xs'>
+            <TableHead className='h-10 w-[140px] text-xs font-medium'>
               {t('Updated')}
             </TableHead>
-            <TableHead className='h-9 w-[220px] pr-4 text-xs'>
+            <TableHead className='h-10 w-[180px] pr-4 text-xs font-medium'>
               {t('Detail')}
             </TableHead>
           </TableRow>
@@ -230,25 +237,112 @@ export function SystemTasksPanel() {
   const activeTasks = tasks.filter((task) => isActiveStatus(task.status))
   const historyTasks = tasks.filter((task) => !isActiveStatus(task.status))
 
-  return (
-    <section className='bg-card overflow-hidden rounded-lg border shadow-xs'>
-      <div className='flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
-        <div className='min-w-0'>
-          <div className='flex items-center gap-2'>
-            <span className='bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-md'>
-              <ListChecks className='size-4' aria-hidden='true' />
-            </span>
-            <div className='min-w-0'>
-              <h3 className='text-sm font-semibold'>{t('System Tasks')}</h3>
+  let tasksContent: ReactNode
+  if (loading) {
+    tasksContent = (
+      <div className='space-y-2 p-5 sm:p-6'>
+        {TASK_SKELETON_KEYS.map((key) => (
+          <Skeleton key={key} className='h-9 w-full rounded-xl' />
+        ))}
+      </div>
+    )
+  } else if (tasksQuery.isError) {
+    tasksContent = (
+      <ErrorState
+        title={t('We could not load system tasks.')}
+        description={
+          tasksQuery.error instanceof Error
+            ? tasksQuery.error.message
+            : undefined
+        }
+        onRetry={() => {
+          void tasksQuery.refetch()
+        }}
+        className='min-h-[260px]'
+      />
+    )
+  } else if (tasks.length === 0) {
+    tasksContent = (
+      <div className='px-5 py-12 text-center sm:px-6'>
+        <div className='bg-foreground/[0.05] mx-auto mb-3 flex size-11 items-center justify-center rounded-full dark:bg-white/[0.06]'>
+          <ListChecks
+            className='text-muted-foreground size-5'
+            aria-hidden='true'
+          />
+        </div>
+        <p className='text-muted-foreground text-sm'>
+          {t('No system tasks yet.')}
+        </p>
+      </div>
+    )
+  } else {
+    tasksContent = (
+      <div className='space-y-5 p-5 sm:p-6'>
+        <div>
+          <div className='mb-3 flex items-center justify-between gap-3'>
+            <div>
+              <h4 className='text-sm font-semibold'>{t('Active Tasks')}</h4>
               <p className='text-muted-foreground mt-0.5 text-xs'>
-                {t(
-                  'Recent maintenance tasks running across instances and their execution status.'
-                )}
+                {t('Tasks currently pending or running.')}
               </p>
             </div>
+            <Badge
+              variant='secondary'
+              className='rounded-full px-2.5 tabular-nums'
+            >
+              {activeTasks.length}
+            </Badge>
           </div>
+          {activeTasks.length > 0 ? (
+            <SystemTasksTable tasks={activeTasks} />
+          ) : (
+            <div className='bg-background/70 text-muted-foreground rounded-[16px] px-4 py-7 text-center text-sm ring-1 ring-black/[0.04] dark:bg-white/[0.03] dark:ring-white/[0.06]'>
+              {t('No active system tasks.')}
+            </div>
+          )}
         </div>
-        <div className='flex shrink-0 items-center gap-3'>
+
+        <div>
+          <div className='mb-3 flex items-center justify-between gap-3'>
+            <div>
+              <h4 className='text-sm font-semibold'>{t('Task History')}</h4>
+              <p className='text-muted-foreground mt-0.5 text-xs'>
+                {t('Recently completed or failed system task runs.')}
+              </p>
+            </div>
+            <Badge
+              variant='secondary'
+              className='rounded-full px-2.5 tabular-nums'
+            >
+              {historyTasks.length}
+            </Badge>
+          </div>
+          {historyTasks.length > 0 ? (
+            <SystemTasksTable tasks={historyTasks} />
+          ) : (
+            <div className='bg-background/70 text-muted-foreground rounded-[16px] px-4 py-7 text-center text-sm ring-1 ring-black/[0.04] dark:bg-white/[0.03] dark:ring-white/[0.06]'>
+              {t('No historical system tasks.')}
+            </div>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <section className='bg-card overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'>
+      <div className='border-border/50 flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5'>
+        <div className='min-w-0 space-y-0.5'>
+          <h3 className='text-[17px] font-semibold tracking-[-0.015em]'>
+            {t('System Tasks')}
+          </h3>
+          <p className='text-muted-foreground text-xs sm:text-[13px]'>
+            {t(
+              'Recent maintenance tasks running across instances and their execution status.'
+            )}
+          </p>
+        </div>
+        <div className='flex shrink-0 flex-wrap items-center gap-3'>
           <span
             className='text-muted-foreground inline-flex items-center gap-1.5 text-xs'
             aria-live='polite'
@@ -273,6 +367,7 @@ export function SystemTasksPanel() {
             onClick={() => void tasksQuery.refetch()}
             disabled={tasksQuery.isFetching}
             aria-label={t('Refresh')}
+            className='h-8 rounded-full px-3.5'
           >
             <RefreshCw
               data-icon='inline-start'
@@ -284,80 +379,7 @@ export function SystemTasksPanel() {
         </div>
       </div>
 
-      <div aria-busy={tasksQuery.isFetching}>
-        {loading ? (
-          <div className='space-y-2 p-4 sm:p-5'>
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className='h-9 w-full rounded-md' />
-            ))}
-          </div>
-        ) : tasksQuery.isError ? (
-          <ErrorState
-            title={t('We could not load system tasks.')}
-            description={
-              tasksQuery.error instanceof Error
-                ? tasksQuery.error.message
-                : undefined
-            }
-            onRetry={() => {
-              void tasksQuery.refetch()
-            }}
-            className='min-h-[260px]'
-          />
-        ) : tasks.length === 0 ? (
-          <div className='px-4 py-10 text-center sm:px-5'>
-            <div className='bg-muted mx-auto mb-3 flex size-10 items-center justify-center rounded-lg'>
-              <ListChecks
-                className='text-muted-foreground size-5'
-                aria-hidden='true'
-              />
-            </div>
-            <p className='text-muted-foreground text-sm'>
-              {t('No system tasks yet.')}
-            </p>
-          </div>
-        ) : (
-          <div className='space-y-4 p-4 sm:p-5'>
-            <div>
-              <div className='mb-2 flex items-center justify-between gap-3'>
-                <div>
-                  <h4 className='text-sm font-medium'>{t('Active Tasks')}</h4>
-                  <p className='text-muted-foreground mt-0.5 text-xs'>
-                    {t('Tasks currently pending or running.')}
-                  </p>
-                </div>
-                <Badge variant='outline'>{activeTasks.length}</Badge>
-              </div>
-              {activeTasks.length > 0 ? (
-                <SystemTasksTable tasks={activeTasks} />
-              ) : (
-                <div className='text-muted-foreground rounded-md border border-dashed px-4 py-6 text-center text-sm'>
-                  {t('No active system tasks.')}
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className='mb-2 flex items-center justify-between gap-3'>
-                <div>
-                  <h4 className='text-sm font-medium'>{t('Task History')}</h4>
-                  <p className='text-muted-foreground mt-0.5 text-xs'>
-                    {t('Recently completed or failed system task runs.')}
-                  </p>
-                </div>
-                <Badge variant='outline'>{historyTasks.length}</Badge>
-              </div>
-              {historyTasks.length > 0 ? (
-                <SystemTasksTable tasks={historyTasks} />
-              ) : (
-                <div className='text-muted-foreground rounded-md border border-dashed px-4 py-6 text-center text-sm'>
-                  {t('No historical system tasks.')}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
+      <div aria-busy={tasksQuery.isFetching}>{tasksContent}</div>
     </section>
   )
 }

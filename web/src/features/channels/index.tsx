@@ -59,7 +59,7 @@ export function Channels() {
           render={
             <Badge
               variant='outline'
-              className='shrink-0 cursor-pointer'
+              className='bg-card text-muted-foreground hover:text-foreground h-7 shrink-0 cursor-pointer rounded-full border-0 px-3 text-xs font-medium ring-1 ring-black/[0.06] transition-colors dark:ring-white/[0.1]'
               aria-label={t('Retry Settings')}
               render={
                 <Link
@@ -78,7 +78,10 @@ export function Channels() {
         </TooltipContent>
       </Tooltip>
     ) : (
-      <Badge variant='outline' className='shrink-0'>
+      <Badge
+        variant='outline'
+        className='bg-card text-muted-foreground h-7 shrink-0 rounded-full border-0 px-3 text-xs font-medium ring-1 ring-black/[0.06] dark:ring-white/[0.1]'
+      >
         {retryLabel}
       </Badge>
     )

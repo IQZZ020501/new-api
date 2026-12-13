@@ -236,37 +236,41 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
   const { t, i18n } = useTranslation()
 
   return (
-    <div className='overflow-x-auto rounded-md border'>
-      <Table className='min-w-[1230px]'>
+    <div className='overflow-x-auto'>
+      <Table className='min-w-[1040px]'>
         <TableHeader>
-          <TableRow className='bg-muted/40 hover:bg-muted/40'>
-            <TableHead className='h-9 min-w-[240px] px-4 text-xs'>
+          <TableRow className='[background-color:var(--table-header)] hover:[background-color:var(--table-header)]'>
+            <TableHead className='h-10 min-w-[164px] px-5 text-xs font-medium'>
               {t('Instances')}
             </TableHead>
-            <TableHead className='h-9 w-[110px] text-xs'>
+            <TableHead className='h-10 w-[84px] text-xs font-medium'>
               {t('Status')}
             </TableHead>
-            <TableHead className='h-9 w-[100px] text-xs'>{t('Role')}</TableHead>
-            <TableHead className='h-9 w-[96px] text-xs'>{t('CPU')}</TableHead>
-            <TableHead className='h-9 w-[96px] text-xs'>
+            <TableHead className='h-10 w-[78px] text-xs font-medium'>
+              {t('Role')}
+            </TableHead>
+            <TableHead className='h-10 w-[82px] text-xs font-medium'>
+              {t('CPU')}
+            </TableHead>
+            <TableHead className='h-10 w-[82px] text-xs font-medium'>
               {t('Memory')}
             </TableHead>
-            <TableHead className='h-9 w-[96px] text-xs'>
+            <TableHead className='h-10 w-[82px] text-xs font-medium'>
               {t('Storage')}
             </TableHead>
-            <TableHead className='h-9 w-[100px] text-xs'>
+            <TableHead className='h-10 w-[88px] text-xs font-medium'>
               {t('Version')}
             </TableHead>
-            <TableHead className='h-9 w-[140px] text-xs'>
+            <TableHead className='h-10 w-[104px] text-xs font-medium'>
               {t('Runtime')}
             </TableHead>
-            <TableHead className='h-9 w-[170px] text-xs'>
+            <TableHead className='h-10 w-[142px] text-xs font-medium'>
               {t('Started')}
             </TableHead>
-            <TableHead className='h-9 w-[170px] text-xs'>
+            <TableHead className='h-10 w-[92px] text-xs font-medium'>
               {t('Last Seen')}
             </TableHead>
-            <TableHead className='h-9 w-[90px] pr-4 text-right text-xs'>
+            <TableHead className='h-10 w-[64px] pr-5 text-right text-xs font-medium'>
               {t('Actions')}
             </TableHead>
           </TableRow>
@@ -282,7 +286,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
               props.deletingNodeName === instance.node_name
             return (
               <TableRow key={instance.node_name} className='hover:bg-muted/30'>
-                <TableCell className='px-4 py-2.5 align-middle'>
+                <TableCell className='max-w-[200px] px-5 py-3 align-middle'>
                   <div className='flex min-w-0 items-center gap-2'>
                     <span
                       className={cn(
@@ -441,7 +445,7 @@ function SystemInstancesList(props: SystemInstancesTableProps) {
                     toIntlLocale(i18n.language)
                   )}
                 </TableCell>
-                <TableCell className='py-2.5 pr-4 text-right align-middle'>
+                <TableCell className='py-3 pr-5 text-right align-middle'>
                   {instance.status === 'stale' ? (
                     <TooltipProvider delay={100}>
                       <Tooltip>
@@ -613,37 +617,30 @@ export function SystemInstancesPanel() {
     )
   } else {
     instancesContent = (
-      <div className='p-4 sm:p-5'>
-        <SystemInstancesList
-          instances={instances}
-          deletingNodeName={deletingNodeName}
-          isDeletingInstance={
-            isMutatingInstance || deleteStaleInstancesMutation.isPending
-          }
-          onDeleteStaleInstance={setDeleteTarget}
-        />
-      </div>
+      <SystemInstancesList
+        instances={instances}
+        deletingNodeName={deletingNodeName}
+        isDeletingInstance={
+          isMutatingInstance || deleteStaleInstancesMutation.isPending
+        }
+        onDeleteStaleInstance={setDeleteTarget}
+      />
     )
   }
 
   return (
     <>
-      <section className='bg-card overflow-hidden rounded-lg border shadow-xs'>
-        <div className='flex flex-col gap-3 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5'>
-          <div className='min-w-0'>
-            <div className='flex items-center gap-2'>
-              <span className='bg-muted text-muted-foreground inline-flex size-7 items-center justify-center rounded-md'>
-                <ServerCog className='size-4' aria-hidden='true' />
-              </span>
-              <div className='min-w-0'>
-                <h3 className='text-sm font-semibold'>{t('Instances')}</h3>
-                <p className='text-muted-foreground mt-0.5 text-xs'>
-                  {t(
-                    'Nodes reporting from this deployment and their latest heartbeat.'
-                  )}
-                </p>
-              </div>
-            </div>
+      <section className='bg-card overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'>
+        <div className='border-border/50 flex flex-col gap-3 border-b px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5'>
+          <div className='min-w-0 space-y-0.5'>
+            <h3 className='text-[17px] font-semibold tracking-[-0.015em]'>
+              {t('Instances')}
+            </h3>
+            <p className='text-muted-foreground text-xs sm:text-[13px]'>
+              {t(
+                'Nodes reporting from this deployment and their latest heartbeat.'
+              )}
+            </p>
           </div>
           <div className='flex shrink-0 flex-wrap items-center gap-2 sm:justify-end'>
             <span className='text-muted-foreground text-xs' aria-live='polite'>
@@ -660,6 +657,7 @@ export function SystemInstancesPanel() {
                 disabled={
                   isMutatingInstance || deleteStaleInstancesMutation.isPending
                 }
+                className='h-8 rounded-full px-3.5'
               >
                 {deleteStaleInstancesMutation.isPending ? (
                   <Loader2
@@ -684,6 +682,7 @@ export function SystemInstancesPanel() {
               onClick={() => void instancesQuery.refetch()}
               disabled={instancesQuery.isFetching}
               aria-label={t('Refresh')}
+              className='h-8 rounded-full px-3.5'
             >
               <RefreshCw
                 data-icon='inline-start'

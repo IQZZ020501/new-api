@@ -32,6 +32,7 @@ export function SubscriptionsPrimaryButtons() {
         size='sm'
         onClick={() => setOpen('create')}
         disabled={!complianceConfirmed}
+        className='h-8 rounded-full px-3.5'
       >
         <Plus className='h-4 w-4' />
         {t('Create Plan')}

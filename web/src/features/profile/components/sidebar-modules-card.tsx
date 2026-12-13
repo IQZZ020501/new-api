@@ -16,7 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { LayoutDashboard } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -29,7 +28,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Switch } from '@/components/ui/switch'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
@@ -202,33 +200,29 @@ export function SidebarModulesCard() {
   }
 
   return (
-    <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-      <CardHeader className='border-b p-3 !pb-3 sm:p-5 sm:!pb-5'>
-        <div className='flex items-center gap-3'>
-          <IconBadge tone='info' size='title'>
-            <LayoutDashboard />
-          </IconBadge>
-          <div className='min-w-0'>
-            <CardTitle className='text-lg tracking-tight sm:text-xl'>
-              {t('Sidebar Personal Settings')}
-            </CardTitle>
-            <CardDescription className='text-xs sm:text-sm'>
-              {t('Customize sidebar display content')}
-            </CardDescription>
-          </div>
-        </div>
+    <Card
+      data-card-hover='false'
+      className='gap-0 overflow-hidden rounded-[24px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+    >
+      <CardHeader className='border-border/50 border-b px-5 py-4 !pb-4 sm:px-6 sm:py-5 sm:!pb-5'>
+        <CardTitle className='text-[17px] font-semibold tracking-[-0.015em] sm:text-[18px]'>
+          {t('Sidebar Personal Settings')}
+        </CardTitle>
+        <CardDescription className='text-xs sm:text-[13px]'>
+          {t('Customize sidebar display content')}
+        </CardDescription>
       </CardHeader>
-      <CardContent className='space-y-4 p-3 sm:space-y-5 sm:p-5'>
+      <CardContent className='space-y-4 p-5 sm:p-6'>
         {sectionDefs.map((section) => {
           const sectionEnabled = config[section.key]?.enabled !== false
           return (
             <div
               key={section.key}
-              className='bg-background/60 rounded-xl border p-3'
+              className='bg-background/80 rounded-[18px] p-3.5 ring-1 ring-black/[0.05] dark:bg-white/[0.035] dark:ring-white/[0.07]'
             >
-              <div className='flex items-start justify-between gap-3'>
+              <div className='flex items-start justify-between gap-3 pb-2.5'>
                 <div className='min-w-0'>
-                  <p className='text-sm font-medium'>{section.title}</p>
+                  <p className='text-sm font-semibold'>{section.title}</p>
                   <p className='text-muted-foreground text-xs'>
                     {section.description}
                   </p>
@@ -238,15 +232,15 @@ export function SidebarModulesCard() {
                   onCheckedChange={(v) => toggleSection(section.key, v)}
                 />
               </div>
-              <div className='mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1'>
+              <div className='divide-border/40 border-border/40 divide-y border-t'>
                 {section.modules.map((mod) => (
                   <div
                     key={mod.key}
-                    className={`flex min-h-16 items-center justify-between rounded-lg border p-3 ${
+                    className={`flex items-center justify-between gap-3 py-2.5 last:pb-0 ${
                       sectionEnabled ? '' : 'opacity-50'
                     }`}
                   >
-                    <div className='mr-2 min-w-0'>
+                    <div className='min-w-0'>
                       <p className='truncate text-sm font-medium'>
                         {mod.title}
                       </p>
@@ -268,11 +262,19 @@ export function SidebarModulesCard() {
           )
         })}
 
-        <div className='flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end'>
-          <Button variant='outline' onClick={handleReset}>
+        <div className='border-border/50 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end'>
+          <Button
+            variant='outline'
+            onClick={handleReset}
+            className='rounded-full px-4'
+          >
             {t('Reset to Default')}
           </Button>
-          <Button onClick={handleSave} disabled={loading}>
+          <Button
+            onClick={handleSave}
+            disabled={loading}
+            className='rounded-full px-4'
+          >
             {loading ? t('Saving...') : t('Save Changes')}
           </Button>
         </div>

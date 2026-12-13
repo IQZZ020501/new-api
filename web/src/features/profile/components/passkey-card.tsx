@@ -41,7 +41,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { usePasskeyManagement } from '@/features/auth/passkey'
 import {
@@ -192,13 +191,16 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
 
   if (pageLoading || loading) {
     return (
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardHeader className='p-3 sm:p-5'>
+      <Card
+        data-card-hover='false'
+        className='gap-0 overflow-hidden rounded-[24px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+      >
+        <CardHeader className='px-5 py-4 sm:px-6 sm:py-5'>
           <Skeleton className='h-6 w-48' />
           <Skeleton className='mt-2 h-4 w-64' />
         </CardHeader>
-        <CardContent className='p-3 sm:p-5'>
-          <Skeleton className='h-20 w-full' />
+        <CardContent className='p-5 pt-0 sm:p-6 sm:pt-0'>
+          <Skeleton className='h-20 w-full rounded-2xl' />
         </CardContent>
       </Card>
     )
@@ -231,26 +233,31 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
 
   return (
     <>
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardHeader className='p-3 sm:p-5'>
-          <CardTitle className='text-lg tracking-tight sm:text-xl'>
+      <Card
+        data-card-hover='false'
+        className='gap-0 overflow-hidden rounded-[24px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+      >
+        <CardHeader className='border-border/50 border-b px-5 py-4 !pb-4 sm:px-6 sm:py-5 sm:!pb-5'>
+          <CardTitle className='text-[17px] font-semibold tracking-[-0.015em] sm:text-[18px]'>
             {t('Passkey Login')}
           </CardTitle>
-          <CardDescription className='text-xs sm:text-sm'>
+          <CardDescription className='text-xs sm:text-[13px]'>
             {t('Use Passkey to sign in without entering your password.')}
           </CardDescription>
         </CardHeader>
 
-        <CardContent className='p-3 sm:p-5'>
-          <div className='space-y-6'>
+        <CardContent className='p-5 sm:p-6'>
+          <div className='space-y-5'>
             <div className='flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between xl:flex-col 2xl:flex-row'>
-              <div className='flex items-start gap-4'>
-                <IconBadge tone='info' size='sm'>
-                  <KeyRound />
-                </IconBadge>
+              <div className='flex items-start gap-3.5'>
+                <span className='bg-primary/12 text-primary flex size-9 shrink-0 items-center justify-center rounded-full'>
+                  <KeyRound className='size-4' />
+                </span>
                 <div className='space-y-1'>
                   <div className='flex flex-wrap items-center gap-2'>
-                    <p className='font-medium'>{t('Passkey Authentication')}</p>
+                    <p className='text-sm font-semibold'>
+                      {t('Passkey Authentication')}
+                    </p>
                     <StatusBadge
                       label={enabled ? t('Enabled') : t('Disabled')}
                       variant={enabled ? 'success' : 'neutral'}
@@ -266,7 +273,7 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
                       />
                     )}
                   </div>
-                  <p className='text-muted-foreground text-sm'>
+                  <p className='text-muted-foreground text-xs sm:text-[13px]'>
                     {t('Last used:')} {formattedLastUsed}
                   </p>
                 </div>
@@ -274,7 +281,7 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
 
               {!enabled && (
                 <Button
-                  className='w-full sm:w-auto xl:w-full 2xl:w-auto'
+                  className='h-9 w-full rounded-full px-4 sm:w-auto xl:w-full 2xl:w-auto'
                   onClick={handleRegister}
                   disabled={!supported || registering}
                 >
@@ -287,13 +294,13 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
             </div>
 
             {enabled && (
-              <div className='flex flex-col gap-3 border-t pt-6 sm:flex-row xl:flex-col 2xl:flex-row'>
+              <div className='border-border/50 flex flex-col gap-3 border-t pt-5 sm:flex-row xl:flex-col 2xl:flex-row'>
                 <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                   <AlertDialogTrigger
                     render={
                       <Button
                         variant='destructive'
-                        className='flex-1'
+                        className='flex-1 rounded-full'
                         disabled={removing}
                       />
                     }
@@ -337,7 +344,7 @@ export function PasskeyCard({ loading: pageLoading }: PasskeyCardProps) {
             )}
 
             {showUnsupportedNotice && (
-              <div className='bg-muted/60 text-muted-foreground flex items-start gap-3 rounded-md p-4 text-sm'>
+              <div className='bg-background/80 text-muted-foreground flex items-start gap-3 rounded-[16px] p-4 text-xs ring-1 ring-black/[0.045] sm:text-sm dark:bg-white/[0.035] dark:ring-white/[0.07]'>
                 <ShieldAlert className='mt-0.5 h-4 w-4 flex-shrink-0 text-amber-500' />
                 <div>
                   <p className='text-foreground font-medium'>

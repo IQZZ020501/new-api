@@ -148,7 +148,7 @@ export function SettingsControlGroup({
     <div
       data-settings-form-span='full'
       className={cn(
-        'bg-muted/20 min-w-0 space-y-3 rounded-xl border px-3 py-2.5',
+        'bg-background/75 min-w-0 space-y-3 rounded-[18px] px-4 py-3.5 ring-1 ring-black/[0.05] dark:bg-white/[0.03] dark:ring-white/[0.07]',
         className
       )}
       {...props}
@@ -172,7 +172,7 @@ export function SettingsForm({ className, ...props }: ComponentProps<'form'>) {
   return (
     <form
       className={cn(
-        'grid min-w-0 gap-x-5 gap-y-6 lg:grid-cols-2',
+        'bg-card grid min-w-0 gap-x-6 gap-y-6 rounded-[24px] p-5 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] sm:p-7 lg:grid-cols-2 dark:ring-white/[0.08]',
         'lg:[&>*:not([data-slot=form-item])]:col-span-2',
         'lg:[&>[data-settings-form-span=full]]:col-span-2',
         'lg:[&>[data-slot=alert]]:col-span-2',

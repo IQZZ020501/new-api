@@ -30,15 +30,18 @@ export function SystemInfo() {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>
-        <span className='inline-flex min-w-0 items-center gap-2'>
+        <span className='inline-flex min-w-0 items-center gap-2.5'>
           <span className='truncate'>{t('System Info')}</span>
-          <Badge variant='outline' className='shrink-0'>
+          <Badge
+            variant='secondary'
+            className='bg-primary/12 text-primary h-6 shrink-0 rounded-full border-0 px-2.5 text-xs font-medium'
+          >
             Root
           </Badge>
         </span>
       </SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className='space-y-4'>
+        <div className='space-y-5'>
           <SystemInstancesPanel />
           <SystemTasksPanel />
         </div>

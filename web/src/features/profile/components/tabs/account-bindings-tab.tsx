@@ -416,11 +416,11 @@ export function AccountBindingsTab({
           return (
             <div
               key={binding.id}
-              className='flex items-center justify-between gap-2.5 rounded-lg border p-2.5 sm:gap-3 sm:p-3'
+              className='bg-background/80 flex items-center justify-between gap-2.5 rounded-[16px] p-3 ring-1 ring-black/[0.05] sm:gap-3 sm:p-3.5 dark:bg-white/[0.035] dark:ring-white/[0.07]'
             >
-              <div className='flex min-w-0 items-center gap-2.5 sm:gap-3'>
-                <div className='bg-muted shrink-0 rounded-md p-1.5 sm:p-2'>
-                  <binding.icon className='h-4 w-4' />
+              <div className='flex min-w-0 items-center gap-3'>
+                <div className='bg-foreground/[0.06] shrink-0 rounded-full p-2 dark:bg-white/[0.08]'>
+                  <binding.icon className='size-4' />
                 </div>
                 <div className='min-w-0'>
                   <div className='flex items-center gap-1.5'>
@@ -441,7 +441,7 @@ export function AccountBindingsTab({
               <Button
                 variant='outline'
                 size='sm'
-                className='h-7 shrink-0 px-2.5 text-xs'
+                className='h-7 shrink-0 rounded-full px-3 text-xs'
                 onClick={binding.onBind}
                 disabled={binding.isBound && binding.id !== 'email'}
               >
@@ -468,11 +468,11 @@ export function AccountBindingsTab({
               return (
                 <div
                   key={provider.id}
-                  className='flex items-center justify-between gap-2.5 rounded-lg border p-2.5 sm:gap-3 sm:p-3'
+                  className='bg-background/80 flex items-center justify-between gap-2.5 rounded-[16px] p-3 ring-1 ring-black/[0.05] sm:gap-3 sm:p-3.5 dark:bg-white/[0.035] dark:ring-white/[0.07]'
                 >
-                  <div className='flex min-w-0 items-center gap-2.5 sm:gap-3'>
-                    <div className='bg-muted shrink-0 rounded-md p-1.5 sm:p-2'>
-                      <Link2 className='h-4 w-4' />
+                  <div className='flex min-w-0 items-center gap-3'>
+                    <div className='bg-foreground/[0.06] shrink-0 rounded-full p-2 dark:bg-white/[0.08]'>
+                      <Link2 className='size-4' />
                     </div>
                     <div className='min-w-0'>
                       <div className='flex items-center gap-1.5'>
@@ -496,7 +496,7 @@ export function AccountBindingsTab({
                     <Button
                       variant='ghost'
                       size='sm'
-                      className='text-destructive h-7 shrink-0 px-2.5 text-xs'
+                      className='text-destructive h-7 shrink-0 rounded-full px-3 text-xs'
                       onClick={() => setUnbindTarget(binding)}
                     >
                       <Unlink className='mr-1 h-3 w-3' />
@@ -506,7 +506,7 @@ export function AccountBindingsTab({
                     <Button
                       variant='outline'
                       size='sm'
-                      className='h-7 shrink-0 px-2.5 text-xs'
+                      className='h-7 shrink-0 rounded-full px-3 text-xs'
                       onClick={() => handleBindCustomOAuth(provider)}
                     >
                       {t('Bind')}

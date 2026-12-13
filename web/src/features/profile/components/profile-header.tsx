@@ -22,7 +22,6 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Card, CardContent } from '@/components/ui/card'
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import { formatCompactNumber, formatQuota } from '@/lib/format'
@@ -45,34 +44,37 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
 
   if (loading) {
     return (
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardContent className='p-4 sm:p-5'>
+      <Card
+        data-card-hover='false'
+        className='gap-0 overflow-hidden rounded-[26px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+      >
+        <CardContent className='space-y-5 p-5 sm:p-6'>
           <div className='flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left'>
-            <Skeleton className='h-16 w-16 rounded-2xl' />
-            <div className='space-y-3'>
+            <Skeleton className='size-16 rounded-full' />
+            <div className='space-y-2.5'>
               <div className='flex flex-col items-center gap-2 sm:flex-row sm:justify-start'>
-                <Skeleton className='h-8 w-48' />
-                <Skeleton className='h-5 w-16' />
+                <Skeleton className='h-7 w-44 rounded-lg' />
+                <Skeleton className='h-5 w-16 rounded-full' />
               </div>
-              <div className='flex flex-col items-center gap-1 sm:flex-row sm:justify-start sm:gap-4'>
+              <div className='flex flex-col items-center gap-1 sm:flex-row sm:justify-start sm:gap-3'>
                 <Skeleton className='h-4 w-24' />
-                <Skeleton className='h-4 w-40' />
-                <Skeleton className='h-4 w-20' />
+                <Skeleton className='h-4 w-36' />
               </div>
             </div>
           </div>
-        </CardContent>
-        <div className='border-t'>
-          <div className='divide-border/60 grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0'>
+          <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
             {['balance', 'usage', 'requests'].map((key) => (
-              <div key={key} className='px-4 py-3.5 sm:px-5 sm:py-4'>
+              <div
+                key={key}
+                className='bg-background/80 rounded-[18px] px-4 py-3.5 dark:bg-white/[0.04]'
+              >
                 <Skeleton className='h-3.5 w-20' />
-                <Skeleton className='mt-2 h-7 w-28' />
-                <Skeleton className='mt-1.5 h-3.5 w-24' />
+                <Skeleton className='mt-2.5 h-7 w-24' />
+                <Skeleton className='mt-1.5 h-3.5 w-28' />
               </div>
             ))}
           </div>
-        </div>
+        </CardContent>
       </Card>
     )
   }
@@ -84,52 +86,49 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
   const avatarFallback = getUserAvatarFallback(avatarName)
   const avatarFallbackStyle = getUserAvatarStyle(avatarName)
   const roleLabel = getRoleLabel(profile.role)
-  const stats: {
-    label: string
-    value: string
-    description: string
-    icon: typeof WalletCards
-    tone: IconBadgeTone
-  }[] = [
+  const stats = [
     {
       label: t('Current Balance'),
       value: formatQuota(profile.quota),
       description: t('Remaining quota'),
       icon: WalletCards,
-      tone: 'success',
+      iconColor: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       label: t('Total Usage'),
       value: formatQuota(profile.used_quota),
       description: t('Total consumed quota'),
       icon: BarChart3,
-      tone: 'info',
+      iconColor: 'text-primary',
     },
     {
       label: t('API Requests'),
       value: formatCompactNumber(profile.request_count),
       description: t('Total requests made'),
       icon: Activity,
-      tone: 'chart-4',
+      iconColor: 'text-violet-500 dark:text-violet-400',
     },
   ]
 
   return (
-    <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-      <CardContent className='p-3 sm:p-5'>
-        <div className='flex items-center gap-3 text-left sm:gap-4'>
-          <Avatar className='ring-background h-12 w-12 rounded-xl text-sm ring-2 sm:h-16 sm:w-16 sm:rounded-2xl sm:text-lg sm:ring-4'>
+    <Card
+      data-card-hover='false'
+      className='gap-0 overflow-hidden rounded-[26px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'
+    >
+      <CardContent className='space-y-5 p-5 sm:p-6'>
+        <div className='flex items-center gap-4 text-left'>
+          <Avatar className='ring-background size-14 rounded-full text-base ring-2 sm:size-18 sm:text-xl sm:ring-4'>
             <AvatarFallback
-              className='rounded-xl font-semibold text-white sm:rounded-2xl'
+              className='rounded-full font-semibold text-white'
               style={avatarFallbackStyle}
             >
               {avatarFallback}
             </AvatarFallback>
           </Avatar>
 
-          <div className='min-w-0 flex-1 space-y-1.5 sm:space-y-3'>
-            <div className='flex min-w-0 items-center gap-2'>
-              <h1 className='truncate text-xl font-semibold tracking-tight sm:text-2xl'>
+          <div className='min-w-0 flex-1 space-y-1.5'>
+            <div className='flex min-w-0 flex-wrap items-center gap-2'>
+              <h1 className='truncate text-xl font-semibold tracking-[-0.025em] sm:text-2xl'>
                 {displayName}
               </h1>
               <StatusBadge
@@ -144,47 +143,50 @@ export function ProfileHeader({ profile, loading }: ProfileHeaderProps) {
               />
             </div>
 
-            <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:gap-x-4 sm:text-sm'>
+            <div className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:gap-x-3 sm:text-sm'>
               <span className='truncate'>@{profile.username}</span>
               {profile.email && (
                 <>
-                  <span>•</span>
+                  <span className='opacity-40'>·</span>
                   <span className='truncate'>{profile.email}</span>
                 </>
               )}
               {profile.group && (
                 <>
-                  <span>•</span>
+                  <span className='opacity-40'>·</span>
                   <span className='truncate'>{profile.group}</span>
                 </>
               )}
             </div>
           </div>
         </div>
-      </CardContent>
-      <div className='border-t'>
-        <div className='divide-border/60 grid grid-cols-3 divide-x'>
+
+        <div className='grid grid-cols-1 gap-3 sm:grid-cols-3'>
           {stats.map((item) => (
-            <div key={item.label} className='min-w-0 px-3 py-3 sm:px-5 sm:py-4'>
+            <div
+              key={item.label}
+              className='bg-background/85 min-w-0 rounded-[18px] px-4 py-3.5 ring-1 ring-black/[0.045] dark:bg-white/[0.04] dark:ring-white/[0.06]'
+            >
               <div className='flex items-center gap-2'>
-                <IconBadge tone={item.tone} size='stat'>
-                  <item.icon />
-                </IconBadge>
-                <div className='text-muted-foreground truncate text-xs font-medium tracking-wider uppercase'>
+                <item.icon
+                  className={`size-3.5 shrink-0 ${item.iconColor}`}
+                  aria-hidden='true'
+                />
+                <div className='text-muted-foreground truncate text-xs font-medium'>
                   {item.label}
                 </div>
               </div>
 
-              <div className='text-foreground mt-1.5 truncate font-mono text-lg font-bold tracking-tight tabular-nums sm:mt-2 sm:text-2xl'>
+              <div className='text-foreground mt-2 truncate text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl'>
                 {item.value}
               </div>
-              <div className='text-muted-foreground/60 mt-1 hidden text-xs md:block'>
+              <div className='text-muted-foreground/70 mt-0.5 truncate text-xs'>
                 {item.description}
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </CardContent>
     </Card>
   )
 }

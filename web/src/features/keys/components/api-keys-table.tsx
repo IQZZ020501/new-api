@@ -410,7 +410,7 @@ export function ApiKeysTable() {
               aria-label={t('Filter by API key...')}
               value={tokenFilterInput}
               onChange={(e) => setTokenFilterInput(e.target.value)}
-              className='w-full sm:w-50 lg:w-60'
+              className='bg-background/85 w-full rounded-full px-3.5 sm:w-50 lg:w-60 dark:bg-white/[0.05]'
             />
           ),
           filters: [

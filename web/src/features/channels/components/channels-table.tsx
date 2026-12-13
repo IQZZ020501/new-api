@@ -438,7 +438,7 @@ export function ChannelsTable() {
             onChange={onModelFilterInputChange}
             onCompositionStart={onModelFilterCompositionStart}
             onCompositionEnd={onModelFilterCompositionEnd}
-            className='w-full sm:w-[150px] lg:w-[180px]'
+            className='bg-background/85 w-full rounded-full px-3.5 sm:w-[160px] lg:w-[190px] dark:bg-white/[0.05]'
           />
         ),
         filters: [
@@ -470,7 +470,7 @@ export function ChannelsTable() {
                   size='icon'
                   onClick={() => setSensitiveVisible(!sensitiveVisible)}
                   aria-label={sensitiveVisible ? t('Hide') : t('Show')}
-                  className='text-muted-foreground hover:text-foreground size-8'
+                  className='text-muted-foreground hover:text-foreground size-8 rounded-full'
                 />
               }
             >

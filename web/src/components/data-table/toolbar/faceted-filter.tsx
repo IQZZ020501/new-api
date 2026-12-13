@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { type Column } from '@tanstack/react-table'
+import type { Column } from '@tanstack/react-table'
 import { Check as CheckIcon, PlusCircle as PlusCircledIcon } from 'lucide-react'
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
@@ -77,21 +77,32 @@ function DataTableFacetedFilterInner<TData, TValue>({
     )
   }
 
+  const hasSelection = selectedValues.size > 0
+
   return (
     <Popover>
       <PopoverTrigger
         render={
-          <Button variant='outline' size='sm' className='h-8 border-dashed' />
+          <Button
+            variant='outline'
+            size='sm'
+            className={cn(
+              'h-8 rounded-full border-0 px-3 text-[13px] font-medium transition-colors',
+              hasSelection
+                ? 'bg-primary/12 text-primary ring-primary/25 hover:bg-primary/18 hover:text-primary ring-1'
+                : 'bg-background/85 text-muted-foreground hover:bg-muted/80 hover:text-foreground ring-1 ring-black/[0.07] dark:bg-white/[0.06] dark:ring-white/[0.1]'
+            )}
+          />
         }
       >
-        <PlusCircledIcon className='size-4' />
+        <PlusCircledIcon className='size-3.5 opacity-80' />
         {title}
-        {selectedValues?.size > 0 && (
+        {hasSelection && (
           <>
-            <Separator orientation='vertical' className='mx-2 h-4' />
+            <Separator orientation='vertical' className='mx-1.5 h-3.5' />
             <Badge
               variant='secondary'
-              className='rounded-sm px-1 font-normal lg:hidden'
+              className='bg-primary/15 text-primary rounded-full px-1.5 font-medium lg:hidden'
             >
               {selectedValues.size}
             </Badge>
@@ -99,7 +110,7 @@ function DataTableFacetedFilterInner<TData, TValue>({
               {selectedValues.size > 2 ? (
                 <Badge
                   variant='secondary'
-                  className='rounded-sm px-1 font-normal'
+                  className='bg-primary/15 text-primary rounded-full px-1.5 font-medium'
                 >
                   {selectedValues.size} {t('selected')}
                 </Badge>
@@ -110,7 +121,7 @@ function DataTableFacetedFilterInner<TData, TValue>({
                     <Badge
                       variant='secondary'
                       key={option.value}
-                      className='rounded-sm px-1 font-normal'
+                      className='bg-primary/15 text-primary rounded-full px-1.5 font-medium'
                     >
                       {t(option.label)}
                     </Badge>
@@ -120,7 +131,10 @@ function DataTableFacetedFilterInner<TData, TValue>({
           </>
         )}
       </PopoverTrigger>
-      <PopoverContent className='max-w-[360px] min-w-[200px] p-0' align='start'>
+      <PopoverContent
+        className='max-w-[360px] min-w-[200px] overflow-hidden rounded-2xl p-0'
+        align='start'
+      >
         <Command>
           <CommandInput placeholder={title} />
           <CommandList>
@@ -128,6 +142,35 @@ function DataTableFacetedFilterInner<TData, TValue>({
             <CommandGroup>
               {options.map((option) => {
                 const isSelected = selectedValues.has(option.value)
+                let iconElement: React.ReactNode = null
+                if (option.iconNode) {
+                  iconElement = (
+                    <span className='text-muted-foreground flex size-4 items-center justify-center'>
+                      {option.iconNode}
+                    </span>
+                  )
+                } else if (option.icon) {
+                  iconElement = (
+                    <option.icon className='text-muted-foreground size-4' />
+                  )
+                }
+
+                let countElement: React.ReactNode = null
+                const facetCount = facets?.get(option.value)
+                if (typeof option.count === 'number') {
+                  countElement = (
+                    <span className='text-muted-foreground ms-auto flex h-4 min-w-4 items-center justify-center font-mono text-xs'>
+                      {option.count}
+                    </span>
+                  )
+                } else if (facetCount) {
+                  countElement = (
+                    <span className='ms-auto flex h-4 w-4 items-center justify-center font-mono text-xs'>
+                      {facetCount}
+                    </span>
+                  )
+                }
+
                 return (
                   <CommandItem
                     key={option.value}
@@ -143,28 +186,14 @@ function DataTableFacetedFilterInner<TData, TValue>({
                     >
                       <CheckIcon className={cn('text-background h-4 w-4')} />
                     </div>
-                    {option.iconNode ? (
-                      <span className='text-muted-foreground flex size-4 items-center justify-center'>
-                        {option.iconNode}
-                      </span>
-                    ) : option.icon ? (
-                      <option.icon className='text-muted-foreground size-4' />
-                    ) : null}
+                    {iconElement}
                     <span
                       className='min-w-0 flex-1 truncate'
                       title={t(option.label)}
                     >
                       {t(option.label)}
                     </span>
-                    {typeof option.count === 'number' ? (
-                      <span className='text-muted-foreground ms-auto flex h-4 min-w-4 items-center justify-center font-mono text-xs'>
-                        {option.count}
-                      </span>
-                    ) : facets?.get(option.value) ? (
-                      <span className='ms-auto flex h-4 w-4 items-center justify-center font-mono text-xs'>
-                        {facets.get(option.value)}
-                      </span>
-                    ) : null}
+                    {countElement}
                   </CommandItem>
                 )
               })}
@@ -209,5 +238,5 @@ function getNextSelectedValues(
     nextSelectedValues.add(optionValue)
   }
 
-  return Array.from(nextSelectedValues)
+  return [...nextSelectedValues]
 }

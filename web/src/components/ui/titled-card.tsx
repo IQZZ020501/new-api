@@ -63,22 +63,28 @@ export function TitledCard({
   return (
     <Card
       data-card-hover={disableHoverEffect ? 'false' : undefined}
-      className={cn('gap-0 overflow-hidden py-0', className)}
+      className={cn(
+        'gap-0 overflow-hidden rounded-[24px] py-0 shadow-[0_2px_20px_rgba(0,0,0,0.04)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]',
+        className
+      )}
     >
       <CardHeader
-        className={cn('border-b p-3 !pb-3 sm:p-5 sm:!pb-5', headerClassName)}
+        className={cn(
+          'border-border/50 border-b px-5 py-4 !pb-4 sm:px-6 sm:py-5 sm:!pb-5',
+          headerClassName
+        )}
       >
-        <div className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
           <div className='flex min-w-0 items-center gap-3'>
             {icon != null && (
               <IconBadge size='title' tone={iconTone} className={iconClassName}>
                 {icon}
               </IconBadge>
             )}
-            <div className='min-w-0'>
+            <div className='min-w-0 space-y-0.5'>
               <CardTitle
                 className={cn(
-                  'text-lg tracking-tight sm:text-xl',
+                  'text-[17px] font-semibold tracking-[-0.015em] sm:text-[18px]',
                   titleClassName
                 )}
               >
@@ -86,7 +92,7 @@ export function TitledCard({
               </CardTitle>
               {description != null && (
                 <CardDescription
-                  className={cn('text-xs sm:text-sm', descriptionClassName)}
+                  className={cn('text-xs sm:text-[13px]', descriptionClassName)}
                 >
                   {description}
                 </CardDescription>
@@ -98,7 +104,7 @@ export function TitledCard({
           )}
         </div>
       </CardHeader>
-      <CardContent className={cn('p-3 sm:p-5', contentClassName)}>
+      <CardContent className={cn('p-5 sm:p-6', contentClassName)}>
         {children}
       </CardContent>
     </Card>

@@ -36,27 +36,27 @@ function SubscriptionsContent() {
 
   return (
     <>
-      <SectionPageLayout fixedContent>
+      <SectionPageLayout>
         <SectionPageLayout.Title>
           {t('Subscription Management')}
         </SectionPageLayout.Title>
         <SectionPageLayout.Actions>
           <div className='flex items-center gap-2'>
-            <Alert variant='default' className='hidden px-3 py-2 sm:flex'>
-              <Info className='h-4 w-4' />
-              <AlertDescription className='text-xs'>
+            <div className='bg-card text-muted-foreground hidden h-8 items-center gap-1.5 rounded-full px-3.5 text-xs ring-1 ring-black/[0.06] lg:inline-flex dark:ring-white/[0.08]'>
+              <Info className='size-3.5 shrink-0 opacity-80' />
+              <span>
                 {t(
                   'Stripe/Creem requires creating products on the third-party platform and entering the ID'
                 )}
-              </AlertDescription>
-            </Alert>
+              </span>
+            </div>
             <SubscriptionsPrimaryButtons />
           </div>
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='flex h-full min-h-0 flex-col gap-4'>
+          <div className='flex flex-col gap-4'>
             {!complianceConfirmed ? (
-              <Alert variant='destructive' className='shrink-0'>
+              <Alert variant='destructive' className='shrink-0 rounded-[18px]'>
                 <AlertDescription>
                   {t(
                     'Subscription plan creation and changes are locked until the administrator confirms compliance terms in Payment Gateway settings.'
@@ -64,9 +64,7 @@ function SubscriptionsContent() {
                 </AlertDescription>
               </Alert>
             ) : null}
-            <div className='min-h-0 flex-1'>
-              <SubscriptionsTable />
-            </div>
+            <SubscriptionsTable />
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

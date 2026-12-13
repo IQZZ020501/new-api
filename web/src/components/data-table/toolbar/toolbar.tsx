@@ -250,7 +250,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       onChange={handleSearchChange}
       onCompositionStart={handleSearchCompositionStart}
       onCompositionEnd={handleSearchCompositionEnd}
-      className='w-full sm:w-[200px] lg:w-[240px]'
+      className='bg-background/85 w-full rounded-full px-3.5 sm:w-[210px] lg:w-[250px] dark:bg-white/[0.05]'
     />
   )
 
@@ -287,7 +287,12 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   let resetButton: ReactNode = null
   if (hasSearch) {
     resetButton = (
-      <Button variant='outline' onClick={handleReset} disabled={!isFiltered}>
+      <Button
+        variant='outline'
+        onClick={handleReset}
+        disabled={!isFiltered}
+        className='rounded-full px-3.5'
+      >
         {t('Reset')}
       </Button>
     )
@@ -296,7 +301,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       <Button
         variant='ghost'
         onClick={handleReset}
-        className='text-muted-foreground hover:text-foreground gap-1 px-2'
+        className='text-muted-foreground hover:text-foreground gap-1 rounded-full px-2.5'
       >
         {t('Reset')}
         <Cross2Icon />
@@ -305,7 +310,11 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   }
 
   const searchButton = hasSearch ? (
-    <Button onClick={props.onSearch} disabled={props.searchLoading}>
+    <Button
+      onClick={props.onSearch}
+      disabled={props.searchLoading}
+      className='rounded-full px-3.5'
+    >
       {props.searchLoading && <Loader2 className='animate-spin' />}
       {t('Search')}
     </Button>
@@ -323,7 +332,7 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
       onClick={() => setExpanded((p) => !p)}
       aria-expanded={expanded}
       className={cn(
-        'text-muted-foreground hover:text-foreground gap-1 px-2',
+        'text-muted-foreground hover:text-foreground gap-1 rounded-full px-2.5',
         props.hasExpandedActiveFilters &&
           !expanded &&
           'text-primary hover:text-primary'
@@ -340,11 +349,19 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   ) : null
 
   const hasLeftActions = props.leftActions != null
+  const toolbarSurfaceClassName =
+    'bg-card rounded-[20px] px-4 py-3 shadow-[0_2px_18px_rgba(0,0,0,0.035)] ring-1 ring-black/[0.04] dark:ring-white/[0.08]'
 
   if (hasLeftActions) {
     return (
-      <div className={cn('flex flex-col gap-2', props.className)}>
-        <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
+      <div
+        className={cn(
+          toolbarSurfaceClassName,
+          'flex flex-col gap-2.5',
+          props.className
+        )}
+      >
+        <div className='flex flex-wrap items-center gap-2 sm:gap-2.5'>
           {props.customSearch !== undefined ? props.customSearch : searchInput}
           {props.additionalSearch}
           {filterChips}
@@ -354,12 +371,12 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
         </div>
 
         {expanded && hasExpandable && (
-          <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
+          <div className='flex flex-wrap items-center gap-2 sm:gap-2.5'>
             {props.expandable}
           </div>
         )}
 
-        <div className='flex flex-wrap items-center gap-2 sm:gap-3'>
+        <div className='flex flex-wrap items-center gap-2 sm:gap-2.5'>
           {props.leftActions}
           <div className='ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2'>
             {props.preActions}
@@ -376,7 +393,8 @@ export function DataTableToolbar<TData>(props: DataTableToolbarProps<TData>) {
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-2 sm:gap-3',
+        toolbarSurfaceClassName,
+        'flex flex-wrap items-center gap-2 sm:gap-2.5',
         props.className
       )}
     >

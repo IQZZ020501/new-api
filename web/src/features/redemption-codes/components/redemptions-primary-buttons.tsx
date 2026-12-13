@@ -63,11 +63,16 @@ export function RedemptionsPrimaryButtons() {
           size='sm'
           variant='outline'
           onClick={() => setShowDeleteInvalidConfirm(true)}
+          className='h-8 rounded-full px-3.5'
         >
           <Trash2 className='text-destructive h-4 w-4' />
           {t('Delete Invalid')}
         </Button>
-        <Button size='sm' onClick={() => setOpen('create')}>
+        <Button
+          size='sm'
+          onClick={() => setOpen('create')}
+          className='h-8 rounded-full px-3.5'
+        >
           <Plus className='h-4 w-4' />
           {t('Create Code')}
         </Button>

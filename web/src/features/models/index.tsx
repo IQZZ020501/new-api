@@ -81,33 +81,41 @@ function ModelsContent() {
     [navigate]
   )
 
-  const meta = SECTION_META[activeSection] ?? SECTION_META.metadata
-
   return (
     <>
       <SectionPageLayout fixedContent>
-        <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
+        <SectionPageLayout.Title>{t('Models')}</SectionPageLayout.Title>
+        <SectionPageLayout.HeaderExtra>
+          <Tabs value={activeSection} onValueChange={handleSectionChange}>
+            <TabsList className='bg-foreground/[0.06] h-9 rounded-full p-1'>
+              {MODELS_SECTION_IDS.map((section) => (
+                <TabsTrigger
+                  key={section}
+                  value={section}
+                  className='data-active:bg-card rounded-full px-3.5 text-xs font-medium data-active:shadow-xs'
+                >
+                  {t(SECTION_META[section].titleKey)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </SectionPageLayout.HeaderExtra>
         <SectionPageLayout.Actions>
           {activeSection === 'metadata' ? (
             <ModelsPrimaryButtons />
           ) : (
-            <Button onClick={() => setCreateDeploymentOpen(true)} size='sm'>
+            <Button
+              onClick={() => setCreateDeploymentOpen(true)}
+              size='sm'
+              className='h-8 rounded-full px-3.5'
+            >
               <Plus className='h-4 w-4' />
               {t('Create deployment')}
             </Button>
           )}
         </SectionPageLayout.Actions>
         <SectionPageLayout.Content>
-          <div className='flex h-full min-h-0 flex-col gap-4'>
-            <Tabs value={activeSection} onValueChange={handleSectionChange}>
-              <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
-                {MODELS_SECTION_IDS.map((section) => (
-                  <TabsTrigger key={section} value={section}>
-                    {t(SECTION_META[section].titleKey)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
+          <div className='flex h-full min-h-0 flex-col'>
             <div className='min-h-0 flex-1'>
               {activeSection === 'metadata' ? (
                 <ModelsTable />

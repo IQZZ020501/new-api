@@ -60,6 +60,7 @@ export function SubscriptionsTable() {
       )}
       skeletonKeyPrefix='subscriptions-skeleton'
       applyHeaderSize
+      fixedHeight={false}
     />
   )
 }
