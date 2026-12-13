@@ -27,7 +27,6 @@ import {
   textColorMap,
 } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import {
   Select,
@@ -37,9 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
-import { TitledCard } from '@/components/ui/titled-card'
 import {
   Tooltip,
   TooltipContent,
@@ -237,19 +234,18 @@ export function SubscriptionPlansCard({
 
   if (loading) {
     return (
-      <Card data-card-hover='false' className='gap-0 overflow-hidden py-0'>
-        <CardHeader className='border-b p-3 !pb-3 sm:p-5 sm:!pb-5'>
-          <Skeleton className='h-6 w-32' />
-        </CardHeader>
-        <CardContent className='space-y-4 p-3 sm:p-5'>
-          <Skeleton className='h-20 w-full' />
-          <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3'>
-            {['first', 'second', 'third'].map((key) => (
-              <Skeleton key={key} className='h-48 w-full' />
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <section className='bg-card space-y-5 rounded-[24px] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_rgba(0,0,0,0.035)] ring-1 ring-black/[0.045] sm:p-7 dark:ring-white/[0.08]'>
+        <div className='flex items-center justify-between'>
+          <Skeleton className='h-5 w-32' />
+          <Skeleton className='h-8 w-36 rounded-full' />
+        </div>
+        <Skeleton className='h-20 w-full rounded-[18px]' />
+        <div className='grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'>
+          {['first', 'second', 'third'].map((key) => (
+            <Skeleton key={key} className='h-48 w-full rounded-[20px]' />
+          ))}
+        </div>
+      </section>
     )
   }
 
@@ -257,24 +253,25 @@ export function SubscriptionPlansCard({
     return null
   }
 
+  let planGridClass = 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3'
+  if (plans.length === 1) {
+    planGridClass = 'grid grid-cols-1 gap-4'
+  } else if (plans.length === 2) {
+    planGridClass = 'grid grid-cols-1 gap-4 md:grid-cols-2'
+  }
+
   return (
     <>
-      <TitledCard
-        title={t('Subscription Plans')}
-        description={t('Subscribe to a plan for model access')}
-        icon={<Crown className='h-4 w-4' />}
-        iconTone='warning'
-        disableHoverEffect
-        contentClassName='space-y-4 sm:space-y-5'
-      >
-        {/* My subscriptions & billing preference */}
-        <div className='rounded-xl border p-3 sm:p-4'>
-          <div className='flex flex-wrap items-center justify-between gap-2.5 sm:gap-3'>
-            <div className='flex min-w-0 flex-wrap items-center gap-2'>
-              <span className='text-sm font-medium'>
-                {t('My Subscriptions')}
-              </span>
-              <span className='flex items-center gap-1.5 text-xs font-medium'>
+      <section className='bg-card space-y-6 rounded-[24px] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_rgba(0,0,0,0.035)] ring-1 ring-black/[0.045] sm:p-7 dark:ring-white/[0.08]'>
+        {/* Top bar: Title + Active count + Billing preference & refresh */}
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+          <div className='min-w-0'>
+            <div className='flex flex-wrap items-center gap-2.5'>
+              <h2 className='text-foreground flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]'>
+                <Crown className='text-primary size-4.5 shrink-0' />
+                <span>{t('Subscription Plans')}</span>
+              </h2>
+              <span className='bg-background/85 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium dark:bg-white/[0.06]'>
                 <span
                   className={cn(
                     'size-1.5 shrink-0 rounded-full',
@@ -293,7 +290,7 @@ export function SubscriptionPlansCard({
                 )}
                 {allSubscriptions.length > activeSubscriptions.length && (
                   <>
-                    <span className='text-muted-foreground/30'>·</span>
+                    <span className='text-muted-foreground/40'>·</span>
                     <span className='text-muted-foreground'>
                       {allSubscriptions.length - activeSubscriptions.length}{' '}
                       {t('expired')}
@@ -302,234 +299,245 @@ export function SubscriptionPlansCard({
                 )}
               </span>
             </div>
-            <div className='flex w-full items-center gap-2 sm:w-auto'>
-              <Select
-                items={[
-                  {
-                    value: 'subscription_first',
-                    label: (
-                      <>
-                        {getBillingPreferenceLabel('subscription_first', t)}
-                        {disablePref ? ` (${t('No Active')})` : ''}
-                      </>
-                    ),
-                  },
-                  {
-                    value: 'wallet_first',
-                    label: getBillingPreferenceLabel('wallet_first', t),
-                  },
-                  {
-                    value: 'subscription_only',
-                    label: (
-                      <>
-                        {getBillingPreferenceLabel('subscription_only', t)}
-                        {disablePref ? ` (${t('No Active')})` : ''}
-                      </>
-                    ),
-                  },
-                  {
-                    value: 'wallet_only',
-                    label: getBillingPreferenceLabel('wallet_only', t),
-                  },
-                ]}
-                value={displayPref}
-                onValueChange={(v) => v !== null && handlePreferenceChange(v)}
-              >
-                <SelectTrigger className='h-8 flex-1 text-xs sm:w-[140px] sm:flex-none'>
-                  <SelectValue>
-                    {getBillingPreferenceLabel(displayPref, t)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
-                  <SelectGroup>
-                    <SelectItem
-                      value='subscription_first'
-                      disabled={disablePref}
-                    >
-                      {getBillingPreferenceLabel('subscription_first', t)}
-                      {disablePref ? ` (${t('No Active')})` : ''}
-                    </SelectItem>
-                    <SelectItem value='wallet_first'>
-                      {getBillingPreferenceLabel('wallet_first', t)}
-                    </SelectItem>
-                    <SelectItem
-                      value='subscription_only'
-                      disabled={disablePref}
-                    >
-                      {getBillingPreferenceLabel('subscription_only', t)}
-                      {disablePref ? ` (${t('No Active')})` : ''}
-                    </SelectItem>
-                    <SelectItem value='wallet_only'>
-                      {getBillingPreferenceLabel('wallet_only', t)}
-                    </SelectItem>
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-              <Button
-                variant='ghost'
-                size='icon'
-                className='h-8 w-8'
-                onClick={handleRefresh}
-                disabled={refreshing}
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`}
-                />
-              </Button>
-            </div>
+            <p className='text-muted-foreground mt-1 text-xs'>
+              {t('Subscribe to a plan for model access')}
+            </p>
           </div>
 
-          {disablePref && isSubPref && (
-            <p className='text-muted-foreground mt-2 text-xs'>
-              {t(
-                'Preference saved as {{pref}}, but no active subscription. Wallet will be used automatically.',
+          <div className='flex items-center gap-2'>
+            <Select
+              items={[
                 {
-                  pref:
-                    billingPreference === 'subscription_only'
-                      ? t('Subscription Only')
-                      : t('Subscription First'),
-                }
-              )}
-            </p>
-          )}
+                  value: 'subscription_first',
+                  label: (
+                    <>
+                      {getBillingPreferenceLabel('subscription_first', t)}
+                      {disablePref ? ` (${t('No Active')})` : ''}
+                    </>
+                  ),
+                },
+                {
+                  value: 'wallet_first',
+                  label: getBillingPreferenceLabel('wallet_first', t),
+                },
+                {
+                  value: 'subscription_only',
+                  label: (
+                    <>
+                      {getBillingPreferenceLabel('subscription_only', t)}
+                      {disablePref ? ` (${t('No Active')})` : ''}
+                    </>
+                  ),
+                },
+                {
+                  value: 'wallet_only',
+                  label: getBillingPreferenceLabel('wallet_only', t),
+                },
+              ]}
+              value={displayPref}
+              onValueChange={(v) => v !== null && handlePreferenceChange(v)}
+            >
+              <SelectTrigger className='bg-background/90 h-8.5 w-[150px] rounded-full border-0 px-3.5 text-xs ring-1 ring-black/[0.08] dark:bg-white/[0.06] dark:ring-white/[0.12]'>
+                <SelectValue>
+                  {getBillingPreferenceLabel(displayPref, t)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                <SelectGroup>
+                  <SelectItem
+                    value='subscription_first'
+                    disabled={disablePref}
+                  >
+                    {getBillingPreferenceLabel('subscription_first', t)}
+                    {disablePref ? ` (${t('No Active')})` : ''}
+                  </SelectItem>
+                  <SelectItem value='wallet_first'>
+                    {getBillingPreferenceLabel('wallet_first', t)}
+                  </SelectItem>
+                  <SelectItem value='subscription_only' disabled={disablePref}>
+                    {getBillingPreferenceLabel('subscription_only', t)}
+                    {disablePref ? ` (${t('No Active')})` : ''}
+                  </SelectItem>
+                  <SelectItem value='wallet_only'>
+                    {getBillingPreferenceLabel('wallet_only', t)}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon'
+              className='bg-background/90 hover:bg-muted size-8.5 rounded-full dark:bg-white/[0.06]'
+              onClick={handleRefresh}
+              disabled={refreshing}
+              aria-label={t('Refresh')}
+            >
+              <RefreshCw
+                className={cn('size-3.5', refreshing && 'animate-spin')}
+              />
+            </Button>
+          </div>
+        </div>
 
-          {hasAny && (
-            <>
-              <Separator className='my-3' />
-              <div className='max-h-64 space-y-3 overflow-y-auto pr-1'>
-                {allSubscriptions.map((sub) => {
-                  const subscription = sub.subscription
-                  const totalAmount = Number(subscription?.amount_total || 0)
-                  const usedAmount = Number(subscription?.amount_used || 0)
-                  const remainAmount =
-                    totalAmount > 0 ? Math.max(0, totalAmount - usedAmount) : 0
-                  const planTitle =
-                    planTitleMap.get(subscription?.plan_id) || ''
-                  const remainDays = getRemainingDays(sub)
-                  const usagePercent = getUsagePercent(sub)
-                  const now = Date.now() / 1000
-                  const isExpired = (subscription?.end_time || 0) < now
-                  const isCancelled = subscription?.status === 'cancelled'
-                  const isActive =
-                    subscription?.status === 'active' && !isExpired
-                  const nextResetTime = subscription?.next_reset_time ?? 0
-                  let statusBadge = (
+        {disablePref && isSubPref && (
+          <p className='bg-background/85 text-muted-foreground rounded-[14px] px-4 py-2.5 text-xs dark:bg-white/[0.04]'>
+            {t(
+              'Preference saved as {{pref}}, but no active subscription. Wallet will be used automatically.',
+              {
+                pref:
+                  billingPreference === 'subscription_only'
+                    ? t('Subscription Only')
+                    : t('Subscription First'),
+              }
+            )}
+          </p>
+        )}
+
+        {/* Active / Past Subscriptions (Flat single-layer recessed ceramic rows — no nested borders!) */}
+        {hasAny && (
+          <div className='space-y-2.5'>
+            <div className='text-muted-foreground text-xs font-medium'>
+              {t('My Subscriptions')}
+            </div>
+            <div className='max-h-72 space-y-2.5 overflow-y-auto'>
+              {allSubscriptions.map((sub) => {
+                const subscription = sub.subscription
+                const totalAmount = Number(subscription?.amount_total || 0)
+                const usedAmount = Number(subscription?.amount_used || 0)
+                const remainAmount =
+                  totalAmount > 0 ? Math.max(0, totalAmount - usedAmount) : 0
+                const planTitle = planTitleMap.get(subscription?.plan_id) || ''
+                const remainDays = getRemainingDays(sub)
+                const usagePercent = getUsagePercent(sub)
+                const now = Date.now() / 1000
+                const isExpired = (subscription?.end_time || 0) < now
+                const isCancelled = subscription?.status === 'cancelled'
+                const isActive =
+                  subscription?.status === 'active' && !isExpired
+                const nextResetTime = subscription?.next_reset_time ?? 0
+                let statusBadge = (
+                  <StatusBadge
+                    label={t('Expired')}
+                    variant='neutral'
+                    copyable={false}
+                  />
+                )
+                if (isActive) {
+                  statusBadge = (
                     <StatusBadge
-                      label={t('Expired')}
+                      label={t('Active')}
+                      variant='success'
+                      copyable={false}
+                    />
+                  )
+                } else if (isCancelled) {
+                  statusBadge = (
+                    <StatusBadge
+                      label={t('Cancelled')}
                       variant='neutral'
                       copyable={false}
                     />
                   )
-                  if (isActive) {
-                    statusBadge = (
-                      <StatusBadge
-                        label={t('Active')}
-                        variant='success'
-                        copyable={false}
-                      />
-                    )
-                  } else if (isCancelled) {
-                    statusBadge = (
-                      <StatusBadge
-                        label={t('Cancelled')}
-                        variant='neutral'
-                        copyable={false}
-                      />
-                    )
-                  }
+                }
 
-                  let endTimeLabel = t('Expired at')
-                  if (isActive) {
-                    endTimeLabel = t('Until')
-                  } else if (isCancelled) {
-                    endTimeLabel = t('Cancelled at')
-                  }
+                let endTimeLabel = t('Expired at')
+                if (isActive) {
+                  endTimeLabel = t('Until')
+                } else if (isCancelled) {
+                  endTimeLabel = t('Cancelled at')
+                }
 
-                  return (
-                    <div
-                      key={subscription?.id}
-                      className='bg-background rounded-md border p-3 text-xs'
-                    >
-                      <div className='flex items-center justify-between'>
-                        <div className='flex items-center gap-2'>
-                          <span className='font-medium'>
-                            {planTitle
-                              ? `${planTitle} · ${t('Subscription')} #${subscription?.id}`
-                              : `${t('Subscription')} #${subscription?.id}`}
-                          </span>
-                          {statusBadge}
-                        </div>
-                        {isActive && (
-                          <span className='text-muted-foreground'>
-                            {t('{{count}} days remaining', {
-                              count: remainDays,
-                            })}
-                          </span>
-                        )}
+                return (
+                  <div
+                    key={subscription?.id}
+                    className='bg-background/85 rounded-[18px] px-5 py-4 text-xs dark:bg-white/[0.04]'
+                  >
+                    <div className='flex flex-wrap items-center justify-between gap-2'>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <span className='text-foreground text-[13.5px] font-semibold'>
+                          {planTitle
+                            ? `${planTitle} · ${t('Subscription')} #${subscription?.id}`
+                            : `${t('Subscription')} #${subscription?.id}`}
+                        </span>
+                        {statusBadge}
                       </div>
-                      <div className='text-muted-foreground mt-1.5'>
-                        {endTimeLabel}{' '}
-                        {new Date(
-                          (subscription?.end_time || 0) * 1000
-                        ).toLocaleString()}
-                      </div>
-                      {isActive && nextResetTime > 0 && (
-                        <div className='text-muted-foreground mt-1'>
-                          {t('Next reset')}:{' '}
-                          {new Date(nextResetTime * 1000).toLocaleString()}
-                        </div>
+                      {isActive && (
+                        <span className='text-muted-foreground font-medium tabular-nums'>
+                          {t('{{count}} days remaining', {
+                            count: remainDays,
+                          })}
+                        </span>
                       )}
-                      <div className='text-muted-foreground mt-1'>
-                        {t('Total Quota')}:{' '}
-                        {totalAmount > 0 ? (
-                          <Tooltip>
-                            <TooltipTrigger
-                              render={<span className='cursor-help' />}
-                            >
-                              {formatQuota(usedAmount)}/
-                              {formatQuota(totalAmount)} · {t('Remaining')}{' '}
-                              {formatQuota(remainAmount)}
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {t('Raw Quota')}: {usedAmount}/{totalAmount} ·{' '}
-                              {t('Remaining')} {remainAmount}
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          t('Unlimited')
+                    </div>
+
+                    <div className='text-muted-foreground mt-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-1'>
+                      <div className='flex flex-wrap items-center gap-x-4 gap-y-1'>
+                        <span>
+                          {endTimeLabel}{' '}
+                          {new Date(
+                            (subscription?.end_time || 0) * 1000
+                          ).toLocaleString()}
+                        </span>
+                        {isActive && nextResetTime > 0 && (
+                          <span>
+                            {t('Next reset')}:{' '}
+                            {new Date(nextResetTime * 1000).toLocaleString()}
+                          </span>
                         )}
+                      </div>
+
+                      <div className='flex flex-wrap items-center gap-2 tabular-nums'>
+                        <span>
+                          {t('Total Quota')}:{' '}
+                          {totalAmount > 0 ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className='text-foreground/90 cursor-help font-mono font-medium' />
+                                }
+                              >
+                                {formatQuota(usedAmount)}/
+                                {formatQuota(totalAmount)} · {t('Remaining')}{' '}
+                                {formatQuota(remainAmount)}
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {t('Raw Quota')}: {usedAmount}/{totalAmount} ·{' '}
+                                {t('Remaining')} {remainAmount}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            t('Unlimited')
+                          )}
+                        </span>
                         {totalAmount > 0 && (
-                          <span className='ml-2'>
+                          <span className='text-muted-foreground/80 font-mono'>
                             {t('Used')} {usagePercent}%
                           </span>
                         )}
                       </div>
-                      {totalAmount > 0 && isActive && (
-                        <Progress value={usagePercent} className='mt-2 h-1.5' />
-                      )}
                     </div>
-                  )
-                })}
-              </div>
-            </>
-          )}
 
-          {!hasAny && (
-            <p className='text-muted-foreground mt-2 text-xs'>
-              {t('Subscribe to a plan for model access')}
-            </p>
-          )}
-        </div>
+                    {totalAmount > 0 && isActive && (
+                      <Progress value={usagePercent} className='mt-3 h-1.5' />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
-        {/* Available plans grid */}
+        {/* Available plans: horizontal Apple showcase for 1 plan, spacious 2-3 col grid for multiple */}
         {plans.length > 0 ? (
-          <div className='grid grid-cols-1 gap-3 2xl:grid-cols-2 2xl:gap-4'>
+          <div className={planGridClass}>
             {plans.map((p, index) => {
               const plan = p?.plan
               if (!plan) return null
               const totalAmount = Number(plan.total_amount || 0)
               const price = Number(plan.price_amount || 0).toFixed(2)
               const isPopular = index === 0 && plans.length > 1
+              const isSinglePlan = plans.length === 1
               const limit = Number(plan.max_purchase_per_user || 0)
               const count = planPurchaseCountMap.get(plan.id) || 0
               const reached = limit > 0 && count >= limit
@@ -548,20 +556,97 @@ export function SubscriptionPlansCard({
                   : null,
               ].filter(Boolean) as string[]
 
-              return (
-                <Card
-                  key={plan.id}
-                  data-card-hover='false'
-                  className={cn(isPopular && 'border-primary/70 shadow-sm')}
+              const actionButton = reached ? (
+                <Tooltip>
+                  <TooltipTrigger render={<div />}>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      className={cn(
+                        'bg-muted text-muted-foreground h-9.5 rounded-full px-6 text-xs font-medium',
+                        !isSinglePlan && 'w-full'
+                      )}
+                      disabled
+                    >
+                      {t('Limit Reached')}
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t('Purchase limit reached')} ({count}/{limit})
+                  </TooltipContent>
+                </Tooltip>
+              ) : (
+                <Button
+                  type='button'
+                  className={cn(
+                    'h-9.5 rounded-full px-6 text-xs font-medium shadow-none',
+                    !isSinglePlan && 'w-full'
+                  )}
+                  onClick={() => {
+                    setSelectedPlan(p)
+                    setPurchaseOpen(true)
+                  }}
                 >
-                  <CardContent className='flex h-full flex-col p-3.5 sm:p-4'>
-                    <div className='mb-2 flex items-start justify-between gap-3'>
-                      <div className='min-w-0'>
-                        <h4 className='truncate font-semibold'>
+                  {t('Subscribe Now')}
+                </Button>
+              )
+
+              if (isSinglePlan) {
+                return (
+                  <div
+                    key={plan.id}
+                    className='bg-background/85 flex flex-col justify-between gap-5 rounded-[20px] p-5 sm:flex-row sm:items-center sm:p-6 dark:bg-white/[0.04]'
+                  >
+                    <div className='min-w-0 space-y-3'>
+                      <div>
+                        <h4 className='text-foreground text-[17px] font-semibold tracking-[-0.015em]'>
                           {plan.title || t('Subscription Plans')}
                         </h4>
                         {plan.subtitle && (
-                          <p className='text-muted-foreground truncate text-xs'>
+                          <p className='text-muted-foreground mt-0.5 text-xs'>
+                            {plan.subtitle}
+                          </p>
+                        )}
+                      </div>
+                      <div className='flex flex-wrap items-center gap-x-5 gap-y-1.5'>
+                        {benefits.map((label) => (
+                          <span
+                            key={label}
+                            className='text-muted-foreground inline-flex items-center gap-1.5 text-xs'
+                          >
+                            <Check className='text-primary size-3.5 shrink-0' />
+                            <span>{label}</span>
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className='flex shrink-0 items-center justify-between gap-5 sm:justify-end'>
+                      <span className='text-foreground font-mono text-[28px] font-semibold tracking-tight tabular-nums'>
+                        ${price}
+                      </span>
+                      {actionButton}
+                    </div>
+                  </div>
+                )
+              }
+
+              return (
+                <div
+                  key={plan.id}
+                  className={cn(
+                    'bg-background/85 flex h-full flex-col justify-between rounded-[20px] p-5 dark:bg-white/[0.04]',
+                    isPopular && 'ring-primary/40 ring-1'
+                  )}
+                >
+                  <div>
+                    <div className='flex items-start justify-between gap-3'>
+                      <div className='min-w-0'>
+                        <h4 className='text-foreground truncate text-[16px] font-semibold tracking-[-0.015em]'>
+                          {plan.title || t('Subscription Plans')}
+                        </h4>
+                        {plan.subtitle && (
+                          <p className='text-muted-foreground mt-0.5 truncate text-xs'>
                             {plan.subtitle}
                           </p>
                         )}
@@ -578,51 +663,27 @@ export function SubscriptionPlansCard({
                       )}
                     </div>
 
-                    <div className='py-2'>
-                      <span className='text-primary text-2xl font-bold'>
+                    <div className='mt-3.5 pb-4'>
+                      <span className='text-foreground font-mono text-[28px] font-semibold tracking-tight tabular-nums'>
                         ${price}
                       </span>
                     </div>
 
-                    <div className='flex-1 space-y-1.5 pb-3'>
+                    <div className='space-y-2 pb-5'>
                       {benefits.map((label) => (
                         <div
                           key={label}
                           className='text-muted-foreground flex items-center gap-2 text-xs'
                         >
-                          <Check className='text-primary h-3 w-3 shrink-0' />
+                          <Check className='text-primary size-3.5 shrink-0' />
                           <span>{label}</span>
                         </div>
                       ))}
                     </div>
+                  </div>
 
-                    <Separator className='mb-3' />
-
-                    {reached ? (
-                      <Tooltip>
-                        <TooltipTrigger render={<div />}>
-                          <Button variant='outline' className='w-full' disabled>
-                            {t('Limit Reached')}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          {t('Purchase limit reached')} ({count}/{limit})
-                        </TooltipContent>
-                      </Tooltip>
-                    ) : (
-                      <Button
-                        variant='outline'
-                        className='w-full'
-                        onClick={() => {
-                          setSelectedPlan(p)
-                          setPurchaseOpen(true)
-                        }}
-                      >
-                        {t('Subscribe Now')}
-                      </Button>
-                    )}
-                  </CardContent>
-                </Card>
+                  <div className='mt-auto'>{actionButton}</div>
+                </div>
               )
             })}
           </div>
@@ -631,7 +692,7 @@ export function SubscriptionPlansCard({
             {t('No plans available')}
           </p>
         )}
-      </TitledCard>
+      </section>
 
       <SubscriptionPurchaseDialog
         open={purchaseOpen}

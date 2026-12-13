@@ -19,21 +19,59 @@ For commercial licensing, please contact support@quantumnous.com
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
 
-type HeaderProps = React.HTMLAttributes<HTMLElement>
+type HeaderProps = React.HTMLAttributes<HTMLElement> & {
+  center?: React.ReactNode
+  right?: React.ReactNode
+}
 
-export function Header({ className, children, ...props }: HeaderProps) {
+export function Header({
+  className,
+  children,
+  center,
+  right,
+  ...props
+}: HeaderProps) {
+  const hasStructuredSlots = center !== undefined || right !== undefined
+
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 h-[var(--app-header-height,3rem)] w-full shrink-0 bg-transparent',
+        'border-border/70 bg-background/75 sticky top-0 z-40 h-[var(--app-header-height,3.25rem)] w-full shrink-0 border-b backdrop-blur-2xl saturate-150',
         className
       )}
       {...props}
     >
-      <div className='flex h-full items-center gap-1.5 px-2 sm:gap-2 sm:px-3'>
-        <SidebarTrigger variant='ghost' className='size-8' />
-        {children}
-      </div>
+      {hasStructuredSlots ? (
+        <div className='flex h-full items-center gap-3 px-4 sm:px-6 xl:grid xl:grid-cols-[1fr_auto_1fr]'>
+          <div className='flex min-w-0 items-center gap-2.5'>
+            <SidebarTrigger
+              variant='ghost'
+              className='text-muted-foreground hover:text-foreground size-8 shrink-0 rounded-full'
+            />
+            {children}
+          </div>
+          {center ? (
+            <div className='hidden min-w-0 flex-1 items-center justify-center lg:flex xl:flex-none'>
+              {center}
+            </div>
+          ) : (
+            <div className='hidden xl:block' aria-hidden='true' />
+          )}
+          {right && (
+            <div className='ms-auto flex shrink-0 items-center gap-2 xl:ms-0 xl:justify-self-end'>
+              {right}
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className='flex h-full items-center gap-3 px-4 sm:px-6'>
+          <SidebarTrigger
+            variant='ghost'
+            className='text-muted-foreground hover:text-foreground size-8 shrink-0 rounded-full'
+          />
+          {children}
+        </div>
+      )}
     </header>
   )
 }

@@ -36,22 +36,16 @@ import {
   Timer,
   type LucideIcon,
 } from 'lucide-react'
-import { motion, useReducedMotion } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import {
-  CardStaggerContainer,
-  CardStaggerItem,
-} from '@/components/page-transition'
 import { Button } from '@/components/ui/button'
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
+import type { IconBadgeTone } from '@/components/ui/icon-badge'
 import { fetchTokenKey, getApiKeys } from '@/features/keys/api'
 import type { ApiKey } from '@/features/keys/types'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { getUserModels } from '@/lib/api'
-import { MOTION_TRANSITION } from '@/lib/motion'
 import { ROLE } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
@@ -69,17 +63,6 @@ import { UptimePanel } from './uptime-panel'
 
 const SETUP_GUIDE_VISIBILITY_STORAGE_KEY =
   'dashboard_overview_setup_guide_expanded'
-
-const SETUP_GUIDE_CODE_PATTERN = [
-  'const request = await client.responses.create({',
-  "  model: 'gpt-4.1-mini',",
-  "  input: 'Start routing traffic',",
-  '})',
-  '',
-  'if (request.output_text) {',
-  '  console.log(request.output_text)',
-  '}',
-].join('\n')
 
 type DashboardActionPath =
   | '/keys'
@@ -180,94 +163,42 @@ function buildCurlCommand(args: {
   ].join('\n')
 }
 
-function SetupGuideBackdrop(props: { compact?: boolean }) {
-  return (
-    <>
-      <div
-        className={cn(
-          'pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_48%_120%_at_78%_0%,color-mix(in_oklch,var(--overview-accent-1)_14%,transparent)_0%,transparent_62%),linear-gradient(112deg,color-mix(in_oklch,var(--card)_94%,var(--overview-accent-2)_6%)_0%,color-mix(in_oklch,var(--card)_94%,var(--overview-accent-3)_6%)_48%,color-mix(in_oklch,var(--background)_90%,var(--overview-accent-1)_10%)_100%)] dark:opacity-60',
-          props.compact
-            ? '[mask-image:linear-gradient(90deg,black_0%,black_48%,transparent_74%)] opacity-55'
-            : 'opacity-85'
-        )}
-        aria-hidden='true'
-      />
-      <div
-        className={cn(
-          'text-foreground/5 dark:text-foreground/8 pointer-events-none absolute inset-y-0 right-0 hidden overflow-hidden font-mono sm:block',
-          props.compact ? 'w-1/2 opacity-45' : 'w-[58%] opacity-75'
-        )}
-        aria-hidden='true'
-      >
-        <pre
-          className={cn(
-            'absolute right-3 [mask-image:linear-gradient(90deg,transparent_0%,black_30%,black_82%,transparent_100%)] text-right tracking-[0.38em] whitespace-pre',
-            props.compact
-              ? '-top-6 text-[9px] leading-4'
-              : 'top-1 text-[11px] leading-5'
-          )}
-        >
-          {SETUP_GUIDE_CODE_PATTERN}
-        </pre>
-      </div>
-      <div
-        className='from-background/35 to-background/70 dark:from-background/20 dark:to-background/80 pointer-events-none absolute inset-0 bg-linear-to-b via-transparent'
-        aria-hidden='true'
-      />
-    </>
-  )
-}
-
-function StartStepItem(props: {
-  step: StartStep
-  index: number
-  isLast: boolean
-}) {
+function StartStepItem(props: { step: StartStep; index: number }) {
   const Icon = props.step.icon
   const StatusIcon = props.step.completed ? Check : Circle
 
   return (
-    <li className='relative flex gap-3 pb-2.5 last:pb-0'>
-      {!props.isLast && (
-        <span
-          className='bg-border absolute top-9 bottom-0 left-4 w-px'
-          aria-hidden='true'
-        />
-      )}
-      <span
-        className={cn(
-          'bg-background relative z-10 flex size-8 shrink-0 items-center justify-center rounded-lg border shadow-xs',
-          props.step.completed && 'border-success/30 bg-success/10'
-        )}
-      >
-        <StatusIcon
-          className={props.step.completed ? 'text-success size-4' : 'size-4'}
-          aria-hidden='true'
-        />
-      </span>
-
+    <li>
       <Link
         to={props.step.to}
-        className='bg-background/70 hover:bg-muted/50 focus-visible:ring-ring flex min-w-0 flex-1 items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left shadow-xs transition-colors outline-none focus-visible:ring-2'
+        className='hover:bg-muted/40 focus-visible:ring-ring group flex items-center justify-between gap-4 px-6 py-3.5 text-left transition-colors outline-none focus-visible:ring-2'
       >
-        <span className='flex min-w-0 items-start gap-2.5'>
-          <span className='bg-muted mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg'>
-            <Icon className='size-3.5' aria-hidden='true' />
+        <span className='flex min-w-0 items-center gap-3.5'>
+          <span
+            className={cn(
+              'flex size-7 shrink-0 items-center justify-center rounded-full',
+              props.step.completed
+                ? 'bg-success/15 text-success'
+                : 'bg-muted text-muted-foreground'
+            )}
+          >
+            <StatusIcon className='size-3.5' aria-hidden='true' />
           </span>
           <span className='flex min-w-0 flex-col gap-0.5'>
-            <span className='flex items-center gap-2 text-sm font-medium'>
-              <span className='text-muted-foreground font-mono text-xs tabular-nums'>
-                {props.index + 1}.
-              </span>
+            <span className='text-foreground flex items-center gap-1.5 text-[14px] font-medium'>
+              <Icon
+                className='text-muted-foreground size-3.5 shrink-0'
+                aria-hidden='true'
+              />
               <span className='truncate'>{props.step.title}</span>
             </span>
-            <span className='text-muted-foreground line-clamp-1 text-xs'>
+            <span className='text-muted-foreground truncate text-xs'>
               {props.step.description}
             </span>
           </span>
         </span>
         <ArrowRight
-          className='text-muted-foreground size-4 shrink-0'
+          className='text-muted-foreground/60 group-hover:text-primary size-4 shrink-0 transition-transform group-hover:translate-x-0.5'
           aria-hidden='true'
         />
       </Link>
@@ -275,20 +206,70 @@ function StartStepItem(props: {
   )
 }
 
+type SnippetLang = 'curl' | 'python' | 'node'
+
+const SNIPPET_LANG_LABELS: Record<SnippetLang, string> = {
+  curl: 'cURL',
+  python: 'Python',
+  node: 'Node',
+}
+
+function getBaseUrlFromEndpoint(endpoint: string): string {
+  return endpoint.replace(/\/chat\/completions$/, '')
+}
+
+function buildQuickSnippet(args: {
+  lang: SnippetLang
+  endpoint: string
+  apiKey: string
+  model: string
+}): string {
+  const baseUrl = getBaseUrlFromEndpoint(args.endpoint)
+  if (args.lang === 'python') {
+    return [
+      'from openai import OpenAI',
+      `client = OpenAI(base_url="${baseUrl}", api_key="${args.apiKey}")`,
+      `res = client.chat.completions.create(model="${args.model}", messages=[{"role": "user", "content": "Hello"}])`,
+      'print(res.choices[0].message.content)',
+    ].join('\n')
+  }
+  if (args.lang === 'node') {
+    return [
+      'import OpenAI from "openai";',
+      `const client = new OpenAI({ baseURL: "${baseUrl}", apiKey: "${args.apiKey}" });`,
+      `const res = await client.chat.completions.create({ model: "${args.model}", messages: [{ role: "user", content: "Hello" }] });`,
+      'console.log(res.choices[0].message.content);',
+    ].join('\n')
+  }
+  return buildCurlCommand(args)
+}
+
 function RequestPreview(props: {
   example: RequestExample
   signals: HeroSignal[]
 }) {
   const { t } = useTranslation()
-  const shouldReduceMotion = useReducedMotion()
+  const [lang, setLang] = useState<SnippetLang>('curl')
   const [isCopying, setIsCopying] = useState(false)
   const { copyToClipboard } = useCopyToClipboard({ notify: false })
-  const previewCurl = buildCurlCommand({
+  const baseUrl = getBaseUrlFromEndpoint(props.example.endpoint)
+  const previewCode = buildQuickSnippet({
+    lang,
     endpoint: props.example.endpoint,
     apiKey: props.example.displayKey,
     model: props.example.model,
   })
-  const previewLines = previewCurl.split('\n')
+  const previewLines = previewCode.split('\n')
+
+  const handleCopyBaseUrl = async () => {
+    const copied = await copyToClipboard(baseUrl)
+    if (copied) {
+      toast.success(t('Copied to clipboard'))
+    } else {
+      toast.error(t('Failed to copy to clipboard'))
+    }
+  }
+
   const handleCopyRequest = async () => {
     if (!props.example.keyId || isCopying) return
 
@@ -301,12 +282,13 @@ function RequestPreview(props: {
         return
       }
 
-      const realCurl = buildCurlCommand({
+      const realSnippet = buildQuickSnippet({
+        lang,
         endpoint: props.example.endpoint,
         apiKey: `sk-${key}`,
         model: props.example.model,
       })
-      const copied = await copyToClipboard(realCurl)
+      const copied = await copyToClipboard(realSnippet)
       if (copied) {
         toast.success(t('Copied to clipboard'))
       } else {
@@ -318,140 +300,129 @@ function RequestPreview(props: {
   }
 
   return (
-    <motion.div
-      initial={shouldReduceMotion ? false : { opacity: 0, y: 10, scale: 0.98 }}
-      animate={shouldReduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
-      transition={MOTION_TRANSITION.slow}
-      className='bg-background/75 relative overflow-hidden rounded-2xl border p-3 shadow-sm backdrop-blur'
-    >
-      {!shouldReduceMotion && (
-        <motion.div
-          className='via-foreground/30 pointer-events-none absolute inset-x-0 top-0 h-px bg-linear-to-r from-transparent to-transparent'
-          animate={{ x: ['-100%', '100%'] }}
-          transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
-          aria-hidden='true'
-        />
-      )}
-
-      <div className='flex items-center justify-between gap-3 border-b pb-3'>
-        <div className='flex min-w-0 items-center gap-2'>
-          <IconBadge tone='info'>
-            <TerminalSquare />
-          </IconBadge>
-          <div className='min-w-0'>
-            <div className='truncate text-sm font-medium'>
+    <div className='bg-card flex h-full flex-col justify-between gap-4 rounded-[24px] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]'>
+      <div className='space-y-3.5'>
+        {/* Header with Apple Segmented Control */}
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex items-center gap-2'>
+            <TerminalSquare
+              className='text-primary size-4'
+              aria-hidden='true'
+            />
+            <span className='text-[15px] font-semibold tracking-[-0.015em]'>
               {t('First API request')}
-            </div>
-            <div className='text-muted-foreground truncate text-xs'>
-              {props.example.ready
-                ? props.example.keyName
-                : t('Create an API key to unlock the real request')}
-            </div>
+            </span>
           </div>
+          <div className='bg-muted/80 inline-flex items-center gap-0.5 rounded-full p-0.5'>
+            {(['curl', 'python', 'node'] as const).map((item) => (
+              <button
+                key={item}
+                type='button'
+                onClick={() => setLang(item)}
+                className={cn(
+                  'rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors',
+                  lang === item
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {SNIPPET_LANG_LABELS[item]}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Copyable Base URL Pill Bar */}
+        <div className='bg-background/90 flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2 dark:bg-white/[0.04]'>
+          <div className='flex min-w-0 items-center gap-2 text-xs'>
+            <span className='text-muted-foreground shrink-0 text-[11px] font-medium'>
+              BASE URL
+            </span>
+            <span
+              className='text-foreground truncate font-mono text-[11.5px]'
+              title={baseUrl}
+            >
+              {baseUrl}
+            </span>
+          </div>
+          <button
+            type='button'
+            onClick={() => void handleCopyBaseUrl()}
+            className='text-primary hover:bg-primary/10 inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors'
+          >
+            <Copy className='size-3' />
+            {t('Copy')}
+          </button>
+        </div>
+
+        {/* Xcode-inspired Dark Code Well */}
+        <div className='rounded-2xl bg-[#1d1d1f] p-4 font-mono text-[11.5px] leading-5.5 text-[#f5f5f7] dark:bg-black/60 dark:ring-1 dark:ring-white/[0.08]'>
+          <div className='flex flex-col gap-0.5'>
+            {previewLines.map((line, idx) => (
+              <code
+                key={`${lang}-${line}`}
+                className='break-all whitespace-pre-wrap text-[#f5f5f7]/90'
+              >
+                <span className='mr-2.5 inline-block w-3 text-right text-[#86868b] select-none'>
+                  {idx + 1}
+                </span>
+                {line}
+              </code>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Footer CTA */}
+      <div className='flex flex-wrap items-center justify-between gap-2 pt-1'>
+        <div className='text-muted-foreground flex min-w-0 items-center gap-2 text-xs'>
+          <span className='truncate'>
+            {props.example.ready ? props.example.keyName : t('No API key yet')}
+          </span>
+          {props.signals[2] && (
+            <span className='text-muted-foreground/70 hidden truncate font-mono text-[11px] sm:inline'>
+              · {props.signals[2].value}
+            </span>
+          )}
         </div>
         {props.example.ready ? (
           <Button
-            variant='outline'
             size='sm'
-            className='h-7 gap-1.5 px-2 text-xs'
+            className='h-8 gap-1.5 rounded-full px-4 text-xs font-medium shadow-none'
             disabled={isCopying}
-            onClick={handleCopyRequest}
+            onClick={() => void handleCopyRequest()}
             aria-label={t('Copy ready-to-run curl')}
           >
-            <Copy data-icon='inline-start' />
+            <Copy className='size-3' />
             {isCopying ? t('Loading') : t('Copy')}
           </Button>
         ) : (
-          <Button size='sm' variant='outline' render={<Link to='/keys' />}>
+          <Button
+            size='sm'
+            className='h-8 rounded-full px-4 text-xs font-medium shadow-none'
+            render={<Link to='/keys' />}
+          >
             {t('Create API Key')}
           </Button>
         )}
       </div>
-
-      <div className='bg-foreground/[0.035] my-3 rounded-xl p-3 font-mono text-xs'>
-        <div className='mb-2 flex items-center gap-1.5'>
-          <span className='bg-destructive size-2 rounded-full' />
-          <span className='bg-warning size-2 rounded-full' />
-          <span className='bg-success size-2 rounded-full' />
-        </div>
-        <div className='flex flex-col gap-1 overflow-hidden'>
-          {previewLines.map((line) => (
-            <code
-              key={line}
-              className='text-muted-foreground truncate'
-              title={line}
-            >
-              {line}
-            </code>
-          ))}
-        </div>
-      </div>
-
-      <div className='grid gap-2'>
-        {props.signals.map((signal) => {
-          const Icon = signal.icon
-
-          return (
-            <div
-              key={signal.label}
-              className='bg-muted/40 flex items-center justify-between gap-3 rounded-xl px-3 py-2'
-            >
-              <span className='flex min-w-0 items-center gap-2'>
-                <IconBadge tone={signal.tone} size='xs'>
-                  <Icon />
-                </IconBadge>
-                <span className='truncate text-xs font-medium'>
-                  {signal.label}
-                </span>
-              </span>
-              <span className='text-muted-foreground shrink-0 text-xs'>
-                {signal.value}
-              </span>
-            </div>
-          )
-        })}
-      </div>
-    </motion.div>
+    </div>
   )
 }
 
-function QuickActionItem(props: { action: QuickAction }) {
+type PlatformFeedTab = 'health' | 'apiInfo' | 'announcements' | 'faq' | 'uptime'
+
+function QuickActionPill(props: { action: QuickAction }) {
   const Icon = props.action.icon
 
   return (
-    <Button
-      variant='outline'
-      className='h-auto justify-start rounded-xl px-3 py-3 text-left'
-      render={<Link to={props.action.to} />}
+    <Link
+      to={props.action.to}
+      className='bg-background/90 text-foreground hover:bg-muted inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors dark:bg-white/[0.06] dark:hover:bg-white/[0.1]'
     >
-      <span className='bg-muted flex size-9 shrink-0 items-center justify-center rounded-lg'>
-        <Icon className='size-4' aria-hidden='true' />
-      </span>
-      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='truncate text-sm font-medium'>
-          {props.action.title}
-        </span>
-        <span className='text-muted-foreground line-clamp-2 text-xs leading-relaxed'>
-          {props.action.description}
-        </span>
-      </span>
-    </Button>
-  )
-}
-
-function CompactQuickAction(props: { action: QuickAction }) {
-  const Icon = props.action.icon
-
-  return (
-    <Button
-      variant='outline'
-      size='sm'
-      className='bg-background/70 h-8 min-w-24 gap-1.5 px-2.5'
-      render={<Link to={props.action.to} />}
-    >
-      <Icon data-icon='inline-start' />
+      <Icon className='text-primary size-3.5 shrink-0' aria-hidden='true' />
       <span>{props.action.title}</span>
-    </Button>
+    </Link>
   )
 }
 
@@ -607,9 +578,40 @@ export function OverviewDashboard() {
   const setupStatusReady = apiKeysQuery.isFetched && Boolean(user)
   const setupGuideExpanded =
     manualSetupGuideExpanded ?? (setupStatusReady && !setupComplete)
-  const showLeftContentPanels =
-    isAdmin || showApiInfoPanel || showAnnouncementsPanel || showFAQPanel
-  const showContentPanels = showLeftContentPanels || showUptimePanel
+
+  const feedTabs = useMemo(() => {
+    const tabs: { id: PlatformFeedTab; label: string }[] = []
+    if (isAdmin) {
+      tabs.push({ id: 'health', label: t('Performance health') })
+    }
+    if (showApiInfoPanel) {
+      tabs.push({ id: 'apiInfo', label: t('API Info') })
+    }
+    if (showAnnouncementsPanel) {
+      tabs.push({ id: 'announcements', label: t('Announcements') })
+    }
+    if (showFAQPanel) {
+      tabs.push({ id: 'faq', label: t('FAQ') })
+    }
+    if (showUptimePanel) {
+      tabs.push({ id: 'uptime', label: t('Uptime') })
+    }
+    return tabs
+  }, [
+    isAdmin,
+    showAnnouncementsPanel,
+    showApiInfoPanel,
+    showFAQPanel,
+    showUptimePanel,
+    t,
+  ])
+
+  const [selectedFeedTab, setSelectedFeedTab] =
+    useState<PlatformFeedTab | null>(null)
+  const activeFeedTab =
+    selectedFeedTab && feedTabs.some((tab) => tab.id === selectedFeedTab)
+      ? selectedFeedTab
+      : (feedTabs[0]?.id ?? null)
 
   const handleSetupGuideToggle = () => {
     const nextExpanded = !setupGuideExpanded
@@ -618,184 +620,103 @@ export function OverviewDashboard() {
   }
 
   return (
-    <div className='flex flex-col gap-4'>
-      {setupGuideExpanded ? (
-        <CardStaggerContainer className='grid items-stretch gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]'>
-          <CardStaggerItem className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
-            <div className='relative h-full overflow-hidden p-4 sm:p-5'>
-              <SetupGuideBackdrop />
-              <div className='relative grid gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]'>
-                <div className='flex min-w-0 flex-col gap-5'>
-                  <div className='flex flex-wrap items-start justify-between gap-3'>
-                    <div className='flex max-w-2xl flex-col gap-1'>
-                      <div className='text-muted-foreground flex items-center gap-2 text-xs font-medium tracking-wider uppercase'>
-                        <ListChecks className='size-3.5' aria-hidden='true' />
-                        {t('Get started')}
-                      </div>
-                      <h3 className='text-xl font-semibold tracking-tight sm:text-2xl'>
-                        {t('Build on your API gateway in minutes')}
-                      </h3>
-                      <p className='text-muted-foreground max-w-xl text-sm leading-relaxed'>
-                        {t(
-                          'A focused home for keys, balance, routing, and service health.'
-                        )}
-                      </p>
-                    </div>
-                    <div className='flex flex-wrap items-center gap-2'>
-                      <Button
-                        variant='outline'
-                        size='sm'
-                        onClick={handleSetupGuideToggle}
-                      >
-                        <ChevronUp data-icon='inline-start' />
-                        {t('Hide setup guide')}
-                      </Button>
-                      <Button size='sm' render={<Link to='/keys' />}>
-                        <KeyRound data-icon='inline-start' />
-                        {t('Create API Key')}
-                      </Button>
-                    </div>
-                  </div>
+    <div className='mx-auto flex w-full max-w-6xl flex-col gap-5'>
+      {/* Row 1: Apple 2-Column Bento Split */}
+      <div className='grid items-stretch gap-5 xl:grid-cols-12'>
+        <div className='xl:col-span-7'>
+          <SummaryCards />
+        </div>
+        <div className='xl:col-span-5'>
+          <RequestPreview example={requestExample} signals={heroSignals} />
+        </div>
+      </div>
 
-                  <ol className='bg-background/45 rounded-2xl border p-2 backdrop-blur'>
-                    {startSteps.map((step, index) => (
-                      <StartStepItem
-                        key={step.title}
-                        step={step}
-                        index={index}
-                        isLast={index === startSteps.length - 1}
-                      />
-                    ))}
-                  </ol>
-                </div>
+      {/* Row 2: Apple Settings Grouped Onboarding Card */}
+      <div className='bg-card overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]'>
+        <div className='flex flex-wrap items-center justify-between gap-3 px-6 py-4'>
+          <div className='flex min-w-0 items-center gap-2.5'>
+            {setupComplete ? (
+              <Check
+                className='text-success size-4 shrink-0'
+                aria-hidden='true'
+              />
+            ) : (
+              <ListChecks
+                className='text-primary size-4 shrink-0'
+                aria-hidden='true'
+              />
+            )}
+            <h3 className='truncate text-[15px] font-semibold tracking-[-0.015em]'>
+              {setupComplete
+                ? t('Setup guide complete')
+                : t('Build on your API gateway in minutes')}
+            </h3>
+            <span className='bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums'>
+              {completedStepCount}/{startSteps.length}
+            </span>
+          </div>
 
-                <RequestPreview
-                  example={requestExample}
-                  signals={heroSignals}
-                />
-              </div>
-            </div>
-          </CardStaggerItem>
-
-          <CardStaggerItem className='bg-card h-full rounded-2xl border p-4 shadow-xs sm:p-5'>
-            <div className='flex h-full flex-col gap-4'>
-              <div className='flex flex-col gap-1'>
-                <div className='text-muted-foreground text-xs font-medium tracking-wider uppercase'>
-                  {t('Recommended actions')}
-                </div>
-                <h3 className='text-lg font-semibold tracking-tight'>
-                  {t('Keep the platform ready')}
-                </h3>
-              </div>
-              <div className='grid gap-2'>
-                {visibleQuickActions.map((action) => (
-                  <QuickActionItem key={action.title} action={action} />
-                ))}
-              </div>
-            </div>
-          </CardStaggerItem>
-        </CardStaggerContainer>
-      ) : (
-        <CardStaggerContainer>
-          <CardStaggerItem className='bg-card overflow-hidden rounded-2xl border shadow-xs'>
-            <div className='relative overflow-hidden px-4 py-3 sm:px-5'>
-              <SetupGuideBackdrop compact />
-              <div className='relative flex flex-wrap items-center justify-between gap-3'>
-                <div className='flex min-w-0 items-center gap-3'>
-                  <span className='bg-background/70 flex size-9 shrink-0 items-center justify-center rounded-xl border shadow-xs'>
-                    <Check className='text-success size-4' aria-hidden='true' />
-                  </span>
-                  <div className='min-w-0'>
-                    <div className='flex items-center gap-2'>
-                      <h3 className='truncate text-sm font-semibold'>
-                        {setupComplete
-                          ? t('Setup guide complete')
-                          : t('Setup guide')}
-                      </h3>
-                      <span className='text-muted-foreground bg-background/60 rounded-md border px-2 py-0.5 text-xs'>
-                        {t('Setup progress: {{completed}}/{{total}}', {
-                          completed: completedStepCount,
-                          total: startSteps.length,
-                        })}
-                      </span>
-                    </div>
-                    <p className='text-muted-foreground line-clamp-1 text-xs'>
-                      {setupComplete
-                        ? t(
-                            'Your setup guide is collapsed so usage stays in focus.'
-                          )
-                        : t('Setup guide is collapsed. Expand it anytime.')}
-                    </p>
-                  </div>
-                </div>
-
-                <div className='flex flex-wrap items-center gap-2'>
-                  {visibleQuickActions.map((action) => (
-                    <CompactQuickAction key={action.title} action={action} />
-                  ))}
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    className='bg-background/70 h-8 min-w-28'
-                    onClick={handleSetupGuideToggle}
-                  >
-                    <ChevronDown data-icon='inline-start' />
-                    {t('Show setup guide')}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </CardStaggerItem>
-        </CardStaggerContainer>
-      )}
-
-      <SummaryCards />
-
-      {showContentPanels && (
-        <CardStaggerContainer
-          className={cn(
-            'grid grid-cols-1 gap-4',
-            showLeftContentPanels &&
-              showUptimePanel &&
-              'xl:grid-cols-[minmax(0,1fr)_22rem]'
-          )}
-        >
-          {showLeftContentPanels && (
-            <div
-              className={cn(
-                'grid min-w-0 grid-cols-1 gap-4',
-                (showApiInfoPanel || showAnnouncementsPanel || showFAQPanel) &&
-                  'lg:grid-cols-2'
-              )}
+          <div className='flex flex-wrap items-center gap-2'>
+            {visibleQuickActions.map((action) => (
+              <QuickActionPill key={action.title} action={action} />
+            ))}
+            <button
+              type='button'
+              onClick={handleSetupGuideToggle}
+              className='text-primary inline-flex items-center gap-1 px-2 py-1 text-xs font-medium hover:underline'
             >
-              {isAdmin && (
-                <CardStaggerItem className='lg:col-span-2'>
-                  <PerformanceHealthPanel />
-                </CardStaggerItem>
+              {setupGuideExpanded
+                ? t('Hide setup guide')
+                : t('Show setup guide')}
+              {setupGuideExpanded ? (
+                <ChevronUp className='size-3.5' />
+              ) : (
+                <ChevronDown className='size-3.5' />
               )}
-              {showApiInfoPanel && (
-                <CardStaggerItem>
-                  <ApiInfoPanel />
-                </CardStaggerItem>
-              )}
-              {showAnnouncementsPanel && (
-                <CardStaggerItem>
-                  <AnnouncementsPanel />
-                </CardStaggerItem>
-              )}
-              {showFAQPanel && (
-                <CardStaggerItem>
-                  <FAQPanel />
-                </CardStaggerItem>
-              )}
+            </button>
+          </div>
+        </div>
+
+        {setupGuideExpanded && (
+          <ol className='border-border/60 divide-border/50 divide-y border-t'>
+            {startSteps.map((step, index) => (
+              <StartStepItem key={step.title} step={step} index={index} />
+            ))}
+          </ol>
+        )}
+      </div>
+
+      {/* Row 3: Single Floating Tabbed Apple Card */}
+      {feedTabs.length > 0 && activeFeedTab && (
+        <div className='bg-card overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]'>
+          <div className='border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5'>
+            <div className='bg-muted/80 inline-flex flex-wrap items-center gap-0.5 rounded-full p-1'>
+              {feedTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type='button'
+                  onClick={() => setSelectedFeedTab(tab.id)}
+                  className={cn(
+                    'rounded-full px-3.5 py-1 text-xs font-medium transition-colors',
+                    activeFeedTab === tab.id
+                      ? 'bg-card text-foreground shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
-          )}
-          {showUptimePanel && (
-            <CardStaggerItem>
-              <UptimePanel />
-            </CardStaggerItem>
-          )}
-        </CardStaggerContainer>
+          </div>
+
+          <div className='[&>div]:rounded-none [&>div]:border-0 [&>div]:bg-transparent [&>div]:shadow-none [&>div>div:first-child]:hidden [&>section]:rounded-none [&>section]:border-0 [&>section]:bg-transparent [&>section]:shadow-none [&>section>div:first-child]:hidden'>
+            {activeFeedTab === 'health' && <PerformanceHealthPanel />}
+            {activeFeedTab === 'apiInfo' && <ApiInfoPanel />}
+            {activeFeedTab === 'announcements' && <AnnouncementsPanel />}
+            {activeFeedTab === 'faq' && <FAQPanel />}
+            {activeFeedTab === 'uptime' && <UptimePanel />}
+          </div>
+        </div>
       )}
     </div>
   )

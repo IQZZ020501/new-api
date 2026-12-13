@@ -20,7 +20,6 @@ import { Megaphone } from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useAnnouncements } from '@/features/dashboard/hooks/use-status-data'
 import { getPreviewText } from '@/features/dashboard/lib'
@@ -60,10 +59,11 @@ export function AnnouncementsPanel() {
   return (
     <PanelWrapper
       title={
-        <span className='flex items-center gap-2'>
-          <IconBadge tone='warning' size='sm'>
-            <Megaphone />
-          </IconBadge>
+        <span className='flex items-center gap-2 text-[13px] font-medium'>
+          <Megaphone
+            className='text-muted-foreground size-3.5 shrink-0'
+            aria-hidden='true'
+          />
           {t('Announcements')}
         </span>
       }

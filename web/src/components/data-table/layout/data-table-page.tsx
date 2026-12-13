@@ -226,6 +226,12 @@ export type DataTablePageProps<TData> = {
   fixedHeight?: boolean
 
   /**
+   * Edge-to-edge Linear flat table mode: strips outer gaps, rounded corners,
+   * and outer borders so the toolbar and table flow flush across the workspace.
+   */
+  flush?: boolean
+
+  /**
    * Desktop table container className (the bordered scroll wrapper).
    */
   tableClassName?: string
@@ -333,16 +339,18 @@ export function DataTablePage<TData>(props: DataTablePageProps<TData>) {
   const desktopNode = renderDesktop(props, showMobile, cardViewActive, viewMode)
   const paginationNode = renderPagination(props)
 
+  let layoutClassName = 'space-y-2.5 sm:space-y-3'
+  if (props.fixedHeight !== false) {
+    layoutClassName = props.flush
+      ? 'flex h-full min-h-0 flex-col gap-0'
+      : 'flex h-full min-h-0 flex-col gap-2.5 sm:gap-3'
+  } else if (props.flush) {
+    layoutClassName = 'space-y-0'
+  }
+
   return (
     <>
-      <div
-        className={cn(
-          props.fixedHeight !== false
-            ? 'flex h-full min-h-0 flex-col gap-2.5 sm:gap-3'
-            : 'space-y-2.5 sm:space-y-3',
-          props.className
-        )}
-      >
+      <div className={cn(layoutClassName, props.className)}>
         {toolbarNode}
         {mobileNode}
         {desktopNode}
@@ -537,6 +545,8 @@ function renderDesktop<TData>(
       pinnedColumns={props.pinnedColumns}
       containerClassName={cn(
         fixedHeight && 'min-h-0 flex-1',
+        props.flush &&
+          'rounded-none border-0 bg-transparent shadow-none dark:shadow-none',
         'transition-opacity duration-150',
         isFetchingOnly && 'pointer-events-none opacity-60',
         props.tableClassName

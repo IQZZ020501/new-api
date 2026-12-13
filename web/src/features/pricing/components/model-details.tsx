@@ -86,7 +86,7 @@ import { ModelDetailsPerformance } from './model-details-performance'
 
 function SectionTitle(props: { children: React.ReactNode }) {
   return (
-    <h2 className='text-muted-foreground mb-3 text-xs font-semibold tracking-wider uppercase'>
+    <h2 className='text-foreground mb-3 text-[13px] font-semibold tracking-[-0.01em]'>
       {props.children}
     </h2>
   )
@@ -155,15 +155,15 @@ function OverviewMetric(props: {
   const Icon = props.icon
 
   return (
-    <div className='flex min-w-0 items-center gap-2 px-3 py-2'>
-      <Icon className='text-muted-foreground/70 size-3.5 shrink-0' />
+    <div className='flex min-w-0 items-center gap-2.5 px-4 py-3'>
+      <Icon className='text-muted-foreground/75 size-4 shrink-0' />
       <div className='min-w-0 flex-1'>
-        <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
+        <div className='text-muted-foreground truncate text-[11px] font-medium'>
           {props.label}
         </div>
         <div
           className={cn(
-            'text-foreground truncate font-mono text-sm font-semibold tabular-nums',
+            'text-foreground mt-0.5 truncate font-mono text-[15px] font-semibold tabular-nums',
             props.valueClassName
           )}
         >
@@ -209,7 +209,7 @@ function OverviewSummaryGrid(props: { model: PricingModel }) {
       : 0
 
   return (
-    <div className='bg-muted/20 grid overflow-hidden rounded-lg border sm:grid-cols-3 sm:divide-x'>
+    <div className='bg-background/85 divide-border/50 grid overflow-hidden rounded-[20px] ring-1 ring-black/[0.045] sm:grid-cols-3 sm:divide-x dark:bg-white/[0.04] dark:ring-white/[0.08]'>
       <OverviewMetric
         icon={Timer}
         label='TPS'
@@ -236,7 +236,7 @@ function CatalogPillList(props: { items: string[] }) {
       {props.items.map((item) => (
         <span
           key={item}
-          className='bg-muted text-muted-foreground rounded-md px-2 py-1 text-xs font-medium'
+          className='bg-background text-foreground rounded-full px-2.5 py-1 text-xs font-medium dark:bg-white/[0.08]'
         >
           {item}
         </span>
@@ -255,8 +255,8 @@ function CatalogTextValue(props: { children: React.ReactNode }) {
 
 function CatalogInfoCell(props: { label: string; children: React.ReactNode }) {
   return (
-    <div className='bg-card flex min-w-0 flex-col gap-1 px-3 py-2.5'>
-      <span className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
+    <div className='bg-card flex min-w-0 flex-col gap-1.5 px-4 py-3'>
+      <span className='text-muted-foreground text-[11px] font-medium'>
         {props.label}
       </span>
       {props.children}
@@ -355,23 +355,23 @@ function ModelBackendQuickStats(props: { model: PricingModel }) {
   if (stats.length === 0) return null
 
   return (
-    <div className='bg-muted/20 grid grid-cols-2 gap-px overflow-hidden rounded-lg border @md/details:grid-cols-3 @2xl/details:grid-cols-5'>
+    <div className='bg-border/50 grid grid-cols-2 gap-px overflow-hidden rounded-[20px] ring-1 ring-black/[0.045] @md/details:grid-cols-3 @2xl/details:grid-cols-5 dark:ring-white/[0.08]'>
       {stats.map((stat) => {
         const Icon = stat.icon
         return (
           <div
             key={stat.key}
-            className='bg-background flex min-w-0 flex-col gap-0.5 px-3 py-2.5'
+            className='bg-card flex min-w-0 flex-col gap-0.5 px-4 py-3'
           >
-            <span className='text-muted-foreground inline-flex min-w-0 items-center gap-1 text-[10px] font-medium tracking-wider uppercase'>
+            <span className='text-muted-foreground inline-flex min-w-0 items-center gap-1.5 text-[11px] font-medium'>
               <Icon className='size-3 shrink-0' />
               <span className='truncate'>{stat.label}</span>
             </span>
-            <span className='text-foreground truncate text-sm font-semibold tabular-nums'>
+            <span className='text-foreground mt-0.5 truncate text-[15px] font-semibold tabular-nums'>
               {stat.value}
             </span>
             {stat.hint && (
-              <span className='text-muted-foreground/60 truncate text-[10px]'>
+              <span className='text-muted-foreground/70 truncate text-[10.5px]'>
                 {stat.hint}
               </span>
             )}
@@ -401,7 +401,7 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
       <SectionTitle>
         {t('Capabilities')} / {t('Supported modalities')}
       </SectionTitle>
-      <div className='grid gap-3 rounded-xl border p-3 @2xl/details:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)]'>
+      <div className='bg-card grid gap-3 rounded-[20px] p-4 ring-1 ring-black/[0.045] @2xl/details:grid-cols-[minmax(0,1.5fr)_minmax(260px,1fr)] dark:ring-white/[0.08]'>
         {capabilities.length > 0 ? (
           <CatalogPillList
             items={capabilities.map((capability) =>
@@ -417,7 +417,7 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
         {(inputModalities.length > 0 || outputModalities.length > 0) && (
           <div className='grid gap-2 sm:grid-cols-2'>
             {inputModalities.length > 0 && (
-              <div className='flex items-center justify-between gap-3 rounded-lg border px-3 py-2'>
+              <div className='bg-background/85 flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 dark:bg-white/[0.04]'>
                 <span className='text-muted-foreground text-xs font-medium'>
                   {t('Input')}
                 </span>
@@ -427,7 +427,7 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
               </div>
             )}
             {outputModalities.length > 0 && (
-              <div className='flex items-center justify-between gap-3 rounded-lg border px-3 py-2'>
+              <div className='bg-background/85 flex items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 dark:bg-white/[0.04]'>
                 <span className='text-muted-foreground text-xs font-medium'>
                   {t('Output')}
                 </span>
@@ -502,7 +502,7 @@ function ModelBackendProviderSection(props: { model: PricingModel }) {
   return (
     <section>
       <SectionTitle>{t('Model')}</SectionTitle>
-      <div className='border-border/60 bg-border/60 grid grid-cols-1 gap-px overflow-hidden rounded-lg border sm:grid-cols-2'>
+      <div className='bg-border/50 grid grid-cols-1 gap-px overflow-hidden rounded-[20px] ring-1 ring-black/[0.045] sm:grid-cols-2 dark:ring-white/[0.08]'>
         {cells}
       </div>
     </section>
@@ -747,9 +747,12 @@ function PriceSection(props: {
   return (
     <section>
       <SectionTitle>{t('Base Price')}</SectionTitle>
-      <div className='grid grid-cols-2 gap-2'>
+      <div className='grid grid-cols-2 gap-3'>
         {primaryPriceTypes.map((item) => (
-          <div key={item.type} className='bg-muted/20 rounded-lg border p-3'>
+          <div
+            key={item.type}
+            className='bg-background/85 rounded-[16px] px-4 py-3 dark:bg-white/[0.04]'
+          >
             <div className='text-muted-foreground text-xs'>{item.label}</div>
             <div className='text-foreground mt-1 font-mono text-base font-semibold tabular-nums'>
               {renderPrice(item.type)}
@@ -758,17 +761,17 @@ function PriceSection(props: {
         ))}
       </div>
       {secondaryItems.length > 0 && (
-        <div className='bg-muted/20 mt-3 rounded-lg border px-3 py-2.5'>
+        <div className='bg-background/85 mt-3 rounded-[16px] px-4 py-3 dark:bg-white/[0.04]'>
           <div className='space-y-1.5'>
             {secondaryItems.map((item) => (
               <div
                 key={item.type}
                 className='flex items-baseline justify-between gap-4'
               >
-                <span className='text-muted-foreground/70 text-sm'>
+                <span className='text-muted-foreground/80 text-sm'>
                   {item.label}
                 </span>
-                <span className='text-muted-foreground font-mono text-sm tabular-nums'>
+                <span className='text-foreground/90 font-mono text-sm tabular-nums'>
                   {renderPrice(item.type)}
                 </span>
               </div>
@@ -1149,15 +1152,15 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     <div className='@container/details space-y-4'>
       <ModelHeader model={props.model} />
 
-      <Tabs defaultValue='overview' className='gap-4'>
-        <TabsList className='bg-muted/60 grid w-full grid-cols-3 gap-1 rounded-lg p-1 group-data-horizontal/tabs:h-auto'>
+      <Tabs defaultValue='overview' className='gap-5'>
+        <TabsList className='bg-foreground/[0.06] grid w-full grid-cols-3 gap-1 rounded-full p-1 group-data-horizontal/tabs:h-auto'>
           {TAB_VALUES.map((value) => {
             const Icon = TAB_META[value].icon
             return (
               <TabsTrigger
                 key={value}
                 value={value}
-                className='h-8 min-w-0 gap-1.5 rounded-md px-3 text-xs sm:text-sm'
+                className='data-active:bg-card data-active:text-foreground dark:data-active:bg-card h-8.5 min-w-0 gap-1.5 rounded-full px-3 text-xs data-active:shadow-xs sm:text-[13px] dark:data-active:border-transparent'
               >
                 <Icon className='size-3.5' />
                 <span className='truncate'>{t(TAB_META[value].labelKey)}</span>
@@ -1166,10 +1169,10 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
           })}
         </TabsList>
 
-        <TabsContent value='overview' className='space-y-6 outline-none'>
+        <TabsContent value='overview' className='space-y-5 outline-none'>
           <OverviewSummaryGrid model={props.model} />
 
-          <section className='bg-card/60 space-y-5 rounded-xl border p-4 shadow-sm'>
+          <section className='bg-card space-y-5 rounded-[22px] p-5 ring-1 ring-black/[0.045] dark:ring-white/[0.08]'>
             <SectionTitle>{t('Pricing')}</SectionTitle>
             <PriceSection
               model={props.model}

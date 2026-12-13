@@ -49,9 +49,15 @@ function SectionPageLayoutBreadcrumb(_props: SlotProps) {
 }
 SectionPageLayoutBreadcrumb.displayName = 'SectionPageLayout.Breadcrumb'
 
+function SectionPageLayoutHeaderExtra(_props: SlotProps) {
+  return null
+}
+SectionPageLayoutHeaderExtra.displayName = 'SectionPageLayout.HeaderExtra'
+
 export type SectionPageLayoutProps = {
   children: ReactNode
   fixedContent?: boolean
+  flush?: boolean
 }
 
 export function SectionPageLayout(props: SectionPageLayoutProps) {
@@ -63,53 +69,64 @@ export function SectionPageLayout(props: SectionPageLayoutProps) {
   let actions: ReactNode = null
   let content: ReactNode = null
   let breadcrumb: ReactNode = null
+  let headerExtra: ReactNode = null
 
   Children.forEach(props.children, (node) => {
     if (!isValidElement(node)) return
     const child = node as ReactElement<SlotProps>
-    if (child.type === SectionPageLayoutTitle) title = child.props.children
-    else if (child.type === SectionPageLayoutActions)
+    if (child.type === SectionPageLayoutTitle) {
+      title = child.props.children
+    } else if (child.type === SectionPageLayoutActions) {
       actions = child.props.children
-    else if (child.type === SectionPageLayoutContent)
+    } else if (child.type === SectionPageLayoutContent) {
       content = child.props.children
-    else if (child.type === SectionPageLayoutBreadcrumb)
+    } else if (child.type === SectionPageLayoutBreadcrumb) {
       breadcrumb = child.props.children
+    } else if (child.type === SectionPageLayoutHeaderExtra) {
+      headerExtra = child.props.children
+    }
   })
+
+  let contentClassName =
+    'min-h-0 flex-1 overflow-auto px-5 pt-2 pb-8 sm:px-8 sm:pt-3 sm:pb-10'
+  if (props.flush && props.fixedContent) {
+    contentClassName = 'min-h-0 flex-1 overflow-hidden p-0'
+  } else if (props.flush) {
+    contentClassName = 'min-h-0 flex-1 overflow-auto p-0'
+  } else if (props.fixedContent) {
+    contentClassName =
+      'min-h-0 flex-1 overflow-hidden px-5 pt-2 pb-4 sm:px-8 sm:pt-3 sm:pb-5'
+  }
 
   return (
     <PageFooterProvider container={footerContainer}>
       <Main>
-        <div className='shrink-0 px-3 pt-3 pb-2.5 sm:px-4 sm:pt-5 sm:pb-3'>
+        <div className='shrink-0 px-5 pt-5 pb-3 sm:px-8 sm:pt-7 sm:pb-3.5'>
           {breadcrumb != null && (
-            <div className='mb-2 sm:mb-3'>{breadcrumb}</div>
+            <div className='mb-1.5 sm:mb-2'>{breadcrumb}</div>
           )}
-          <div className='flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:gap-x-4'>
-            <div className='min-w-0 flex-1'>
-              <h2 className='truncate text-base font-bold tracking-tight sm:text-lg'>
+          <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-3'>
+            <div className='flex min-w-0 flex-1 flex-wrap items-center gap-4'>
+              <h2 className='truncate text-2xl font-semibold tracking-[-0.025em] sm:text-[28px]'>
                 {title}
               </h2>
+              {headerExtra != null && (
+                <div className='flex min-w-0 items-center'>{headerExtra}</div>
+              )}
             </div>
             {actions != null && (
-              <div className='flex shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-x-4'>
+              <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
                 {actions}
               </div>
             )}
           </div>
         </div>
 
-        <div
-          className={
-            props.fixedContent
-              ? 'min-h-0 flex-1 overflow-hidden px-3 pt-1 pb-3 sm:px-4 sm:pt-1.5 sm:pb-4'
-              : 'min-h-0 flex-1 overflow-auto px-3 pt-1 pb-3 sm:px-4 sm:pt-1.5 sm:pb-4'
-          }
-        >
-          {content}
-        </div>
+        <div className={contentClassName}>{content}</div>
 
         <div
           ref={setFooterContainer}
-          className='bg-background shrink-0 border-t px-3 py-2.5 empty:hidden sm:px-4 sm:py-3'
+          className='border-border/70 bg-background/80 shrink-0 border-t px-5 py-2.5 backdrop-blur-md empty:hidden sm:px-8'
         />
       </Main>
     </PageFooterProvider>
@@ -120,3 +137,4 @@ SectionPageLayout.Title = SectionPageLayoutTitle
 SectionPageLayout.Actions = SectionPageLayoutActions
 SectionPageLayout.Content = SectionPageLayoutContent
 SectionPageLayout.Breadcrumb = SectionPageLayoutBreadcrumb
+SectionPageLayout.HeaderExtra = SectionPageLayoutHeaderExtra

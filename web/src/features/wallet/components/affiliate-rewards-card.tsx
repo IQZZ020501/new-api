@@ -21,8 +21,6 @@ import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatQuota } from '@/lib/format'
@@ -37,61 +35,56 @@ interface AffiliateRewardsCardProps {
   loading?: boolean
 }
 
-export function AffiliateRewardsCard({
-  user,
-  affiliateLink,
-  onTransfer,
-  complianceConfirmed = true,
-  loading,
-}: AffiliateRewardsCardProps) {
+export function AffiliateRewardsCard(props: AffiliateRewardsCardProps) {
   const { t } = useTranslation()
-  if (loading) {
+  const complianceConfirmed = props.complianceConfirmed ?? true
+
+  if (props.loading) {
     return (
-      <Card data-card-hover='false' className='bg-muted/20 py-0'>
-        <CardContent className='grid gap-4 p-3 sm:p-4 lg:grid-cols-[minmax(220px,1fr)_minmax(220px,0.72fr)_minmax(320px,1.15fr)] lg:items-center'>
+      <section className='bg-card rounded-[24px] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_rgba(0,0,0,0.035)] ring-1 ring-black/[0.045] dark:ring-white/[0.08]'>
+        <div className='grid gap-4 lg:grid-cols-[minmax(220px,1fr)_minmax(220px,0.72fr)_minmax(320px,1.15fr)] lg:items-center'>
           <div>
             <Skeleton className='h-5 w-32' />
             <Skeleton className='mt-2 h-4 w-48' />
           </div>
-          <Skeleton className='h-14 rounded-lg' />
-          <Skeleton className='h-10 rounded-lg' />
-        </CardContent>
-      </Card>
+          <Skeleton className='h-14 rounded-[14px]' />
+          <Skeleton className='h-10 rounded-full' />
+        </div>
+      </section>
     )
   }
 
-  const hasRewards = (user?.aff_quota ?? 0) > 0
+  const hasRewards = (props.user?.aff_quota ?? 0) > 0
 
   return (
-    <Card data-card-hover='false' className='bg-muted/20 py-0'>
-      <CardContent className='grid gap-3 p-3 sm:gap-4 sm:p-4 lg:grid-cols-[minmax(200px,1fr)_minmax(180px,0.65fr)_minmax(280px,1fr)] lg:items-center'>
-        <div className='flex min-w-0 items-center gap-2.5'>
-          <IconBadge tone='chart-3'>
-            <Share2 />
-          </IconBadge>
-          <div className='min-w-0'>
-            <h3 className='truncate text-sm font-semibold'>
-              {t('Referral Program')}
-            </h3>
-            <p className='text-muted-foreground line-clamp-1 text-xs'>
-              {t(
-                'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
-              )}
-            </p>
-          </div>
+    <section className='bg-card rounded-[24px] p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_rgba(0,0,0,0.035)] ring-1 ring-black/[0.045] sm:px-7 sm:py-5 dark:ring-white/[0.08]'>
+      <div className='grid gap-4 lg:grid-cols-[minmax(200px,1fr)_minmax(210px,0.75fr)_minmax(280px,1fr)] lg:items-center'>
+        <div className='min-w-0'>
+          <h3 className='text-foreground flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em]'>
+            <Share2 className='text-primary size-4 shrink-0' />
+            <span className='truncate'>{t('Referral Program')}</span>
+          </h3>
+          <p className='text-muted-foreground mt-1 line-clamp-1 text-xs'>
+            {t(
+              'Earn rewards when users join through your referral link. Transfer accumulated rewards to your balance anytime.'
+            )}
+          </p>
         </div>
 
-        <div className='grid grid-cols-3 gap-1.5 text-center'>
+        <div className='bg-background/85 grid grid-cols-3 gap-2 rounded-[16px] px-3 py-2.5 text-center dark:bg-white/[0.04]'>
           {[
-            [t('Pending'), formatQuota(user?.aff_quota ?? 0)],
-            [t('Total Earned'), formatQuota(user?.aff_history_quota ?? 0)],
-            [t('Invites'), String(user?.aff_count ?? 0)],
+            [t('Pending'), formatQuota(props.user?.aff_quota ?? 0)],
+            [
+              t('Total Earned'),
+              formatQuota(props.user?.aff_history_quota ?? 0),
+            ],
+            [t('Invites'), String(props.user?.aff_count ?? 0)],
           ].map(([label, value]) => (
-            <div key={label}>
-              <div className='text-muted-foreground truncate text-[10px] font-medium tracking-wider uppercase'>
+            <div key={label} className='min-w-0'>
+              <div className='text-muted-foreground truncate text-[11px]'>
                 {label}
               </div>
-              <div className='mt-0.5 truncate text-sm font-semibold tabular-nums'>
+              <div className='text-foreground mt-0.5 truncate font-mono text-sm font-semibold tabular-nums'>
                 {value}
               </div>
             </div>
@@ -100,23 +93,24 @@ export function AffiliateRewardsCard({
 
         <div className='flex items-center gap-2'>
           <Input
-            value={affiliateLink}
+            value={props.affiliateLink}
             readOnly
-            className='border-muted bg-background/70 h-9 min-w-0 flex-1 font-mono text-xs'
+            className='bg-background/90 h-9.5 min-w-0 flex-1 rounded-full border-0 px-4 font-mono text-xs ring-1 ring-black/[0.08] dark:bg-white/[0.05] dark:ring-white/[0.12]'
           />
           <CopyButton
-            value={affiliateLink}
-            variant='outline'
-            className='bg-background size-9 shrink-0'
+            value={props.affiliateLink}
+            variant='ghost'
+            className='bg-background/90 hover:bg-muted size-9.5 shrink-0 rounded-full ring-1 ring-black/[0.08] dark:bg-white/[0.06] dark:ring-white/[0.12]'
             iconClassName='size-4'
             tooltip={t('Copy referral link')}
             aria-label={t('Copy referral link')}
           />
           {hasRewards && (
             <Button
-              onClick={onTransfer}
+              type='button'
+              onClick={props.onTransfer}
               disabled={!complianceConfirmed}
-              className='h-9 shrink-0 px-3'
+              className='h-9.5 shrink-0 rounded-full px-4 text-xs font-medium shadow-none'
               size='sm'
             >
               {t('Transfer to Balance')}
@@ -130,7 +124,7 @@ export function AffiliateRewardsCard({
             )}
           </p>
         ) : null}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

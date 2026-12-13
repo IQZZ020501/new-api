@@ -126,7 +126,7 @@ export function CompactDateTimeRangePicker({
             type='button'
             variant='outline'
             className={cn(
-              'w-full justify-start gap-2 px-2.5 text-sm leading-5 font-normal tabular-nums',
+              'w-full justify-start gap-2 px-3.5 text-sm leading-5 font-normal tabular-nums sm:w-auto',
               !start && !end && 'text-muted-foreground',
               className
             )}

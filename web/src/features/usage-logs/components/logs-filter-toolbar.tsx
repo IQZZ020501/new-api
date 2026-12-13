@@ -65,8 +65,7 @@ export function LogsFilterField(props: LogsFilterFieldProps) {
   return (
     <div
       className={cn(
-        'min-w-0 [&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:text-sm [&_[data-slot=select-value]]:leading-5',
-        props.wide && 'sm:col-span-2',
+        'w-full min-w-0 sm:w-auto [&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:px-3 [&_[data-slot=select-trigger]]:text-sm [&_[data-slot=select-trigger]]:sm:w-auto [&_[data-slot=select-value]]:leading-5',
         props.className
       )}
     >
@@ -245,12 +244,12 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
   return (
     <div
       className={cn(
-        'bg-card/50 rounded-lg border p-2.5 sm:p-3',
+        'bg-card rounded-[22px] p-4 shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]',
         props.className
       )}
     >
-      <div className='flex flex-wrap items-start gap-2'>
-        <div className='grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
           {props.primaryFilters}
         </div>
         {advancedToggle && (
@@ -258,17 +257,7 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
             {advancedToggle}
           </div>
         )}
-      </div>
-
-      {advancedOpen && props.advancedFilters && (
-        <div className='mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]'>
-          {props.advancedFilters}
-        </div>
-      )}
-
-      <div className='mt-2 flex flex-wrap items-center gap-2'>
-        {props.stats}
-        <div className='ms-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
+        <div className='ms-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5 sm:gap-2'>
           {props.actionStart}
           <Button
             type='button'
@@ -289,6 +278,18 @@ export function LogsFilterToolbar<TData>(props: LogsFilterToolbarProps<TData>) {
           <DataTableViewOptions table={props.table} />
         </div>
       </div>
+
+      {advancedOpen && props.advancedFilters && (
+        <div className='mt-2 flex flex-wrap items-center gap-2'>
+          {props.advancedFilters}
+        </div>
+      )}
+
+      {props.stats && (
+        <div className='mt-3 flex flex-wrap items-center gap-2'>
+          {props.stats}
+        </div>
+      )}
     </div>
   )
 }

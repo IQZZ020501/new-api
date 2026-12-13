@@ -25,7 +25,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Markdown } from '@/components/ui/markdown'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useFAQ } from '@/features/dashboard/hooks/use-status-data'
@@ -40,10 +39,11 @@ export function FAQPanel() {
   return (
     <PanelWrapper
       title={
-        <span className='flex items-center gap-2'>
-          <IconBadge tone='chart-4' size='sm'>
-            <HelpCircle />
-          </IconBadge>
+        <span className='flex items-center gap-2 text-[13px] font-medium'>
+          <HelpCircle
+            className='text-muted-foreground size-3.5 shrink-0'
+            aria-hidden='true'
+          />
           {t('FAQ')}
         </span>
       }

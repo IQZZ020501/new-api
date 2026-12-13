@@ -72,8 +72,8 @@ export function ModelCardGrid(props: ModelCardGridProps) {
   }
 
   return (
-    <div className='space-y-4 sm:space-y-5'>
-      <div className='grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3'>
+    <div className='space-y-6'>
+      <div className='grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 xl:grid-cols-3'>
         {pagedModels.map((model) => (
           <ModelCard
             key={model.id ?? model.model_name}
@@ -90,8 +90,8 @@ export function ModelCardGrid(props: ModelCardGridProps) {
       </div>
 
       {totalPages > 1 && (
-        <div className='text-muted-foreground flex flex-col items-center justify-between gap-3 border-t px-4 py-3 text-sm sm:flex-row'>
-          <p className='text-muted-foreground'>
+        <div className='bg-card text-muted-foreground flex flex-col items-center justify-between gap-3 rounded-[20px] px-5 py-3.5 text-sm shadow-[0_1px_2px_rgba(0,0,0,0.03)] ring-1 ring-black/[0.045] sm:flex-row dark:ring-white/[0.08]'>
+          <p className='text-muted-foreground text-xs tabular-nums'>
             {t('Page {{current}} of {{total}}', {
               current: currentPage,
               total: totalPages,
@@ -100,27 +100,27 @@ export function ModelCardGrid(props: ModelCardGridProps) {
           <div className='flex items-center gap-2'>
             <Button
               type='button'
-              variant='outline'
+              variant='ghost'
               size='sm'
               onClick={() => setPage((current) => Math.max(1, current - 1))}
               disabled={currentPage <= 1}
-              className='gap-1.5'
+              className='bg-background/90 text-foreground hover:bg-muted h-8 gap-1 rounded-full px-3.5 text-xs font-medium shadow-none dark:bg-white/[0.06]'
             >
-              <ChevronLeft className='size-4' />
+              <ChevronLeft className='size-3.5' />
               {t('Previous page')}
             </Button>
             <Button
               type='button'
-              variant='outline'
+              variant='ghost'
               size='sm'
               onClick={() =>
                 setPage((current) => Math.min(totalPages, current + 1))
               }
               disabled={currentPage >= totalPages}
-              className='gap-1.5'
+              className='bg-background/90 text-foreground hover:bg-muted h-8 gap-1 rounded-full px-3.5 text-xs font-medium shadow-none dark:bg-white/[0.06]'
             >
               {t('Next page')}
-              <ChevronRight className='size-4' />
+              <ChevronRight className='size-3.5' />
             </Button>
           </div>
         </div>

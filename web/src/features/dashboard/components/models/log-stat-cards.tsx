@@ -20,7 +20,6 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconBadge } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getDailyCacheRate, getUserQuotaDates } from '@/features/dashboard/api'
 import { useModelStatCardsConfig } from '@/features/dashboard/hooks/use-dashboard-config'
@@ -160,9 +159,11 @@ export function LogStatCards(props: LogStatCardsProps) {
     }
 
     return {
+      key: config.key,
       title: config.title,
       value: noRequests ? '0%' : formatted.displayValue,
       fullValue: noRequests ? '0%' : formatted.fullValue,
+      rawValue,
       desc,
       noRequests,
       loading: isCacheRate ? daily.isLoading : loading,
@@ -173,25 +174,30 @@ export function LogStatCards(props: LogStatCardsProps) {
   })
 
   return (
-    <div className='@container/stats overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid min-w-0 grid-cols-2 divide-x @lg/stats:grid-cols-3 @4xl/stats:grid-cols-6'>
+    <div className='bg-card @container/stats overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]'>
+      <div className='divide-border/50 grid min-w-0 grid-cols-2 divide-x divide-y @lg/stats:grid-cols-3 @4xl/stats:grid-cols-6 @4xl/stats:divide-y-0'>
         {items.map((it) => {
           const Icon = it.icon
+          const highlightCache =
+            it.key === 'cacheRate' &&
+            !it.noRequests &&
+            typeof it.rawValue === 'number' &&
+            it.rawValue > 0
           let valueContent
           if (it.loading) {
             valueContent = (
-              <div className='mt-1 flex flex-col gap-1 sm:mt-2 sm:gap-1.5'>
-                <Skeleton className='h-5 w-16 sm:h-7 sm:w-20' />
-                <Skeleton className='hidden h-3.5 w-28 max-w-full md:block' />
+              <div className='mt-1.5 flex flex-col gap-1 sm:mt-2 sm:gap-1.5'>
+                <Skeleton className='h-5 w-16 sm:h-6 sm:w-20' />
+                <Skeleton className='hidden h-3 w-24 max-w-full md:block' />
               </div>
             )
           } else if (it.error) {
             valueContent = (
               <>
-                <div className='text-muted-foreground mt-1 font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-2xl sm:leading-normal'>
+                <div className='text-muted-foreground mt-1.5 font-mono text-base leading-tight font-medium tracking-tight tabular-nums sm:mt-2 sm:text-xl'>
                   --
                 </div>
-                <div className='text-muted-foreground/40 mt-1 hidden truncate text-xs md:block'>
+                <div className='text-muted-foreground/50 mt-1 hidden truncate text-[11px] md:block'>
                   {it.desc}
                 </div>
               </>
@@ -200,17 +206,20 @@ export function LogStatCards(props: LogStatCardsProps) {
             valueContent = (
               <>
                 <div
-                  className='text-foreground mt-1 max-w-full truncate font-mono text-base leading-tight font-bold tracking-tight tabular-nums sm:mt-2 sm:text-2xl sm:leading-normal'
+                  className={cn(
+                    'mt-1.5 max-w-full truncate font-mono text-base leading-tight font-medium tracking-[-0.02em] tabular-nums sm:mt-2 sm:text-xl',
+                    highlightCache ? 'text-success' : 'text-foreground'
+                  )}
                   title={it.fullValue}
                 >
                   {it.value}
                 </div>
                 <div
                   className={cn(
-                    'mt-1 truncate text-xs',
+                    'mt-1 truncate text-[11px]',
                     it.noRequests
                       ? 'text-muted-foreground'
-                      : 'text-muted-foreground/60 hidden md:block'
+                      : 'text-muted-foreground/65 hidden md:block'
                   )}
                   title={it.desc}
                 >
@@ -223,18 +232,15 @@ export function LogStatCards(props: LogStatCardsProps) {
           return (
             <div
               key={it.title}
-              className='min-w-0 px-2.5 py-1.5 sm:px-5 sm:py-4 @4xl/stats:px-3 @5xl/stats:px-5'
+              className='hover:bg-muted/20 min-w-0 px-3.5 py-3 transition-colors sm:px-5 sm:py-4 @4xl/stats:px-4 @5xl/stats:px-5'
             >
-              <div className='flex min-w-0 items-center gap-1.5 sm:gap-2'>
-                <IconBadge
-                  tone={it.iconTone}
-                  size='stat'
-                  className='size-4 rounded-sm sm:size-7 sm:rounded-md [&>svg]:size-2.5 sm:[&>svg]:size-3.5'
-                >
-                  <Icon />
-                </IconBadge>
+              <div className='text-muted-foreground flex min-w-0 items-center gap-1.5'>
+                <Icon
+                  className='size-3.5 shrink-0 opacity-70'
+                  aria-hidden='true'
+                />
                 <div
-                  className='text-muted-foreground truncate text-[11px] leading-4 font-medium tracking-wide uppercase sm:text-xs sm:tracking-wider'
+                  className='truncate text-xs leading-4 font-medium'
                   title={it.title}
                 >
                   {it.title}

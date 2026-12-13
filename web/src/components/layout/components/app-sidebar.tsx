@@ -18,31 +18,25 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
-import { Sidebar, SidebarContent, SidebarRail } from '@/components/ui/sidebar'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { LanguageSwitcher } from '@/components/language-switcher'
+import { Search } from '@/components/search'
+import { ThemeSwitch } from '@/components/theme-switch'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarHeader,
+  SidebarRail,
+} from '@/components/ui/sidebar'
 import { useLayout } from '@/context/layout-provider'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
 
 import { NavGroup } from './nav-group'
 import { SidebarViewHeader } from './sidebar-view-header'
+import { SystemBrand } from './system-brand'
 
-/**
- * Application sidebar.
- *
- * Adopts the Vercel / Cloudflare "drill-in" pattern: the URL drives
- * which sidebar *view* is rendered. Clicking a top-level entry like
- * `System Settings` swaps the sidebar to a contextual workspace —
- * with a `← Back to Dashboard` affordance — instead of stacking the
- * sub-navigation inside the root tree.
- *
- * Architecture:
- *   - View resolution + filtering: {@link useSidebarView}
- *   - View registry: `layout/lib/sidebar-view-registry.ts`
- *   - Per-view header: {@link SidebarViewHeader}
- *
- * Adding a new nested view only requires registering a {@link SidebarView}
- * in the registry; this component requires no changes.
- */
 export function AppSidebar() {
   const { collapsible, variant } = useLayout()
   const { key, view, navGroups } = useSidebarView()
@@ -50,9 +44,16 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible={collapsible} variant={variant}>
+      <SidebarHeader className='gap-2.5 px-3 pt-3 pb-2'>
+        <SystemBrand variant='sidebar' />
+        <div className='group-data-[collapsible=icon]:hidden'>
+          <Search className='bg-muted/75 hover:bg-muted h-8.5 w-full rounded-full border-0 px-3.5 text-xs shadow-none sm:w-full md:flex lg:w-full xl:w-full' />
+        </div>
+      </SidebarHeader>
+
       {view && <SidebarViewHeader view={view} />}
 
-      <SidebarContent className='py-2'>
+      <SidebarContent className='px-1 py-1'>
         <AnimatePresence mode='wait' initial={false}>
           <motion.div
             key={key}
@@ -70,6 +71,16 @@ export function AppSidebar() {
           </motion.div>
         </AnimatePresence>
       </SidebarContent>
+
+      <SidebarFooter className='border-sidebar-border/80 border-t px-3 py-2.5'>
+        <div className='flex items-center justify-between gap-1 group-data-[collapsible=icon]:flex-col'>
+          <div className='flex items-center gap-0.5 group-data-[collapsible=icon]:flex-col'>
+            <ThemeSwitch />
+            <LanguageSwitcher />
+          </div>
+          <ConfigDrawer />
+        </div>
+      </SidebarFooter>
 
       <SidebarRail />
     </Sidebar>

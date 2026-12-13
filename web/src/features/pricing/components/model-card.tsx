@@ -91,95 +91,123 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     copyToClipboard(props.model.model_name || '')
   }
 
-  let priceSummary: ReactNode
+  let priceBlock: ReactNode
   if (dynamicSummary) {
     if (dynamicSummary.isSpecialExpression) {
-      priceSummary = (
-        <span className='min-w-0'>
-          <span className='text-amber-700 dark:text-amber-300'>
+      priceBlock = (
+        <div className='min-w-0'>
+          <div className='text-xs font-medium text-amber-700 dark:text-amber-300'>
             {t('Special billing expression')}
-          </span>
-          <code className='text-muted-foreground/70 mt-0.5 line-clamp-1 block font-mono text-[11px] break-all'>
+          </div>
+          <code className='text-muted-foreground/80 mt-1 line-clamp-1 block font-mono text-[11px] break-all'>
             {dynamicSummary.rawExpression}
           </code>
-        </span>
+        </div>
       )
     } else if (dynamicSummary.primaryEntries.length > 0) {
-      priceSummary = (
-        <>
-          {dynamicSummary.primaryEntries.map((entry) => (
-            <span
-              key={entry.key}
-              className='text-muted-foreground whitespace-nowrap'
-            >
-              {t(entry.shortLabel)}{' '}
-              <span className='text-foreground font-mono font-semibold'>
+      const entries = dynamicSummary.primaryEntries.slice(0, 3)
+      priceBlock = (
+        <div
+          className={cn(
+            'grid gap-3',
+            entries.length === 1 && 'grid-cols-1',
+            entries.length === 2 && 'grid-cols-2',
+            entries.length >= 3 && 'grid-cols-3'
+          )}
+        >
+          {entries.map((entry) => (
+            <div key={entry.key} className='min-w-0'>
+              <div className='text-muted-foreground truncate text-[11px]'>
+                {t(entry.shortLabel)}
+              </div>
+              <div className='text-foreground mt-0.5 truncate font-mono text-[14.5px] font-semibold tabular-nums'>
                 {entry.formatted}
-              </span>
-            </span>
+              </div>
+            </div>
           ))}
-        </>
+        </div>
       )
     } else {
-      priceSummary = (
-        <span className='text-muted-foreground text-sm'>
+      priceBlock = (
+        <div className='text-muted-foreground text-xs font-medium'>
           {t('Dynamic Pricing')}
-        </span>
+        </div>
       )
     }
   } else if (isTokenBased) {
-    priceSummary = (
-      <>
-        <span className='text-muted-foreground whitespace-nowrap'>
-          {t('Input')}{' '}
-          <span className='text-foreground font-mono font-semibold'>
-            {formatPrice(
-              props.model,
-              'input',
-              tokenUnit,
-              showRechargePrice,
-              priceRate,
-              usdExchangeRate,
-              props.selectedGroup
-            )}
-          </span>
-        </span>
-        <span className='text-muted-foreground whitespace-nowrap'>
-          {t('Output')}{' '}
-          <span className='text-foreground font-mono font-semibold'>
-            {formatPrice(
-              props.model,
-              'output',
-              tokenUnit,
-              showRechargePrice,
-              priceRate,
-              usdExchangeRate,
-              props.selectedGroup
-            )}
-          </span>
-        </span>
-        {hasCachedPrice && (
-          <span className='text-muted-foreground whitespace-nowrap'>
-            {t('Cached')}{' '}
-            <span className='text-foreground font-mono font-semibold'>
-              {formatPrice(
-                props.model,
-                'cache',
-                tokenUnit,
-                showRechargePrice,
-                priceRate,
-                usdExchangeRate,
-                props.selectedGroup
-              )}
-            </span>
-          </span>
+    const tokenPrices: { key: string; label: string; value: string }[] = [
+      {
+        key: 'input',
+        label: t('Input'),
+        value: formatPrice(
+          props.model,
+          'input',
+          tokenUnit,
+          showRechargePrice,
+          priceRate,
+          usdExchangeRate,
+          props.selectedGroup
+        ),
+      },
+      {
+        key: 'output',
+        label: t('Output'),
+        value: formatPrice(
+          props.model,
+          'output',
+          tokenUnit,
+          showRechargePrice,
+          priceRate,
+          usdExchangeRate,
+          props.selectedGroup
+        ),
+      },
+    ]
+    if (hasCachedPrice) {
+      tokenPrices.push({
+        key: 'cache',
+        label: t('Cached'),
+        value: formatPrice(
+          props.model,
+          'cache',
+          tokenUnit,
+          showRechargePrice,
+          priceRate,
+          usdExchangeRate,
+          props.selectedGroup
+        ),
+      })
+    }
+
+    priceBlock = (
+      <div
+        className={cn(
+          'grid gap-3',
+          tokenPrices.length === 3 ? 'grid-cols-3' : 'grid-cols-2'
         )}
-      </>
+      >
+        {tokenPrices.map((item) => (
+          <div key={item.key} className='min-w-0'>
+            <div className='text-muted-foreground flex items-baseline gap-1 text-[11px]'>
+              <span className='truncate'>{item.label}</span>
+              <span className='text-muted-foreground/55 shrink-0 font-mono text-[10px]'>
+                /{tokenUnitLabel}
+              </span>
+            </div>
+            <div className='text-foreground mt-0.5 truncate font-mono text-[14.5px] font-semibold tabular-nums'>
+              {item.value}
+            </div>
+          </div>
+        ))}
+      </div>
     )
   } else {
-    priceSummary = (
-      <span className='text-muted-foreground whitespace-nowrap'>
-        <span className='text-foreground font-mono font-semibold'>
+    priceBlock = (
+      <div className='flex items-baseline justify-between gap-2'>
+        <span className='text-muted-foreground text-[11px]'>
+          {t('Per request')}
+        </span>
+        <span className='text-foreground font-mono text-[15px] font-semibold tabular-nums'>
           {formatRequestPrice(
             props.model,
             showRechargePrice,
@@ -187,92 +215,106 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             usdExchangeRate,
             props.selectedGroup
           )}
-        </span>{' '}
-        / {t('request')}
-      </span>
+          <span className='text-muted-foreground/70 ml-1 text-[11px] font-normal'>
+            / {t('request')}
+          </span>
+        </span>
+      </div>
     )
   }
 
   return (
-    <div
-      className={cn(
-        'group relative flex flex-col rounded-xl border p-3 transition-colors sm:p-5',
-        'hover:bg-muted/20'
-      )}
-    >
-      {/* Header: icon + name + price + actions */}
-      <div className='flex items-start justify-between gap-2.5 sm:gap-3'>
-        <div className='flex min-w-0 items-start gap-2.5 sm:gap-3'>
-          <div className='bg-muted/40 flex size-9 shrink-0 items-center justify-center rounded-lg sm:size-10 sm:rounded-xl'>
+    <article className='bg-card group flex h-full flex-col rounded-[24px] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_rgba(0,0,0,0.035)] ring-1 ring-black/[0.045] transition-colors hover:ring-black/[0.11] sm:p-6 dark:ring-white/[0.08] dark:hover:ring-white/[0.16]'>
+      {/* Top Row: Bare brand logo + vendor label + Copy + Apple Blue Details link */}
+      <div className='flex items-center justify-between gap-3'>
+        <div className='flex min-w-0 items-center gap-2.5'>
+          <div
+            aria-hidden
+            className='flex size-7 shrink-0 items-center justify-center'
+          >
             {modelIcon || (
-              <span className='text-muted-foreground text-sm font-bold'>
+              <span className='text-muted-foreground text-sm font-semibold'>
                 {initial}
               </span>
             )}
           </div>
-          <div className='min-w-0'>
-            <h3 className='text-foreground truncate font-mono text-[15px] leading-tight font-bold'>
-              {props.model.model_name}
-            </h3>
-            <div className='mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm sm:mt-1 sm:gap-x-3'>
-              {priceSummary}
-            </div>
-          </div>
+          {props.model.vendor_name && (
+            <span className='text-muted-foreground truncate text-xs font-medium'>
+              {props.model.vendor_name}
+            </span>
+          )}
         </div>
 
-        <div className='flex shrink-0 items-center gap-1.5'>
-          <button
-            type='button'
-            onClick={props.onClick}
-            className='text-muted-foreground hover:text-foreground hover:bg-muted inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs transition-colors sm:px-2.5 sm:py-1.5'
-          >
-            {t('Details')}
-            <ChevronRight className='size-3.5' />
-          </button>
+        <div className='flex shrink-0 items-center gap-1'>
           <button
             type='button'
             onClick={handleCopy}
-            className='text-muted-foreground hover:text-foreground hover:bg-muted rounded-md border p-1.5 transition-colors'
+            className='text-muted-foreground hover:bg-muted hover:text-foreground inline-flex size-7.5 items-center justify-center rounded-full transition-colors'
             title={t('Copy')}
+            aria-label={t('Copy')}
           >
             <Copy className='size-3.5' />
+          </button>
+          <button
+            type='button'
+            onClick={props.onClick}
+            className='text-primary hover:bg-primary/10 inline-flex h-7.5 items-center gap-0.5 rounded-full px-2.5 text-xs font-medium transition-colors'
+          >
+            <span>{t('Details')}</span>
+            <ChevronRight className='size-3.5' />
           </button>
         </div>
       </div>
 
-      {/* Description */}
-      <p className='text-muted-foreground mt-2 line-clamp-1 flex-1 text-[13px] leading-relaxed sm:mt-4 sm:line-clamp-2 sm:min-h-[2.5rem]'>
-        {props.model.description || t('No description available.')}
-      </p>
-
-      {/* Footer: left metadata and right performance summary share row alignment */}
-      <div className='mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-1 sm:mt-4'>
-        <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-          {primaryGroup && (
-            <span className='text-muted-foreground text-sm font-medium'>
-              {primaryGroup}
-            </span>
-          )}
-          <ModelBillingModeBadge model={props.model} />
-        </div>
-        <ModelPerfBadge perf={props.perf} className='row-span-2 self-start' />
-
-        <div className='flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 sm:gap-x-3 sm:gap-y-1'>
-          {bottomTags.map((item) => (
-            <span key={item} className='text-muted-foreground/70 text-xs'>
-              {item}
-            </span>
-          ))}
-          <span className='text-muted-foreground/50 text-xs'>
-            {tokenUnitLabel}
-          </span>
-          {hiddenCount > 0 && (
-            <span className='text-muted-foreground/40 text-xs'>
-              +{hiddenCount}
-            </span>
-          )}
-        </div>
+      {/* Model Name & Description (full width — never awkwardly chopped!) */}
+      <div className='mt-3.5'>
+        <h3 className='text-foreground text-[17.5px] leading-snug font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]'>
+          <button
+            type='button'
+            onClick={props.onClick}
+            className='hover:text-primary text-left transition-colors focus-visible:underline focus-visible:outline-none'
+          >
+            {props.model.model_name}
+          </button>
+        </h3>
+        <p className='text-muted-foreground mt-1.5 line-clamp-2 min-h-[2.625rem] text-[13px] leading-[1.55]'>
+          {props.model.description || t('No description available.')}
+        </p>
       </div>
-    </div>
+
+      {/* Apple Recessed Ceramic Spec Pricing Tray */}
+      <div className='bg-background/85 mt-4 rounded-[16px] px-4 py-3 dark:bg-white/[0.04]'>
+        {priceBlock}
+      </div>
+
+      {/* Anchored Footer: clean non-overlapping metadata + optional perf summary */}
+      <div className='mt-auto flex items-end justify-between gap-3 pt-4'>
+        <div className='min-w-0 flex-1 space-y-1.5'>
+          <div className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+            {primaryGroup && (
+              <span className='bg-background text-foreground inline-flex h-5 items-center rounded-full px-2 text-[11px] font-medium dark:bg-white/[0.08]'>
+                {primaryGroup}
+              </span>
+            )}
+            <ModelBillingModeBadge model={props.model} className='text-xs' />
+          </div>
+
+          <div className='text-muted-foreground/80 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px]'>
+            {bottomTags.map((item) => (
+              <span key={item} className='truncate'>
+                {item}
+              </span>
+            ))}
+            {hiddenCount > 0 && (
+              <span className='text-muted-foreground/55 font-mono text-[11px]'>
+                +{hiddenCount}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <ModelPerfBadge perf={props.perf} className='shrink-0' />
+      </div>
+    </article>
   )
 })

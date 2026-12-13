@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQueryClient, useIsFetching } from '@tanstack/react-query'
+import { useQuery, useQueryClient, useIsFetching } from '@tanstack/react-query'
 import { useNavigate, getRouteApi } from '@tanstack/react-router'
 import type { Table } from '@tanstack/react-table'
 import { Eye, EyeOff } from 'lucide-react'
@@ -37,6 +37,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { getEnabledModels } from '@/features/channels/api'
+import { getApiKeys } from '@/features/keys/api'
+import { getUserModels } from '@/lib/api'
 
 import { LOG_TYPE_ALL_VALUE, LOG_TYPE_FILTERS } from '../constants'
 import { buildSearchParams } from '../lib/filter'
@@ -44,14 +47,11 @@ import { getDefaultTimeRange } from '../lib/utils'
 import type { CommonLogFilters } from '../types'
 import { CommonLogsStats } from './common-logs-stats'
 import { CompactDateTimeRangePicker } from './compact-date-time-range-picker'
-import {
-  LogsFilterField,
-  LogsFilterInput,
-  LogsFilterToolbar,
-} from './logs-filter-toolbar'
+import { LogsFilterField, LogsFilterToolbar } from './logs-filter-toolbar'
 import { useLogsViewScope, useUsageLogsContext } from './usage-logs-provider'
 
 const route = getRouteApi('/_authenticated/usage-logs/$section')
+const ALL_FILTER_VALUE = '__all__'
 
 type LogTypeValue = (typeof LOG_TYPE_FILTERS)[number]['value']
 const logTypeValueSet = new Set<string>(
@@ -85,31 +85,36 @@ function getLogTypeValue(value: unknown): LogTypeValue {
 function buildSearchSourceKey(values: {
   startTime?: unknown
   endTime?: unknown
-  channel?: unknown
   model?: unknown
   token?: unknown
-  group?: unknown
-  username?: unknown
-  requestId?: unknown
-  upstreamRequestId?: unknown
   includeModelTest?: unknown
   type?: unknown
 }) {
   return [
     values.startTime,
     values.endTime,
-    values.channel,
     values.model,
     values.token,
-    values.group,
-    values.username,
-    values.requestId,
-    values.upstreamRequestId,
     values.includeModelTest,
     Array.isArray(values.type) ? values.type.join(',') : values.type,
   ]
     .map((value) => String(value ?? ''))
     .join('\u001f')
+}
+
+function collectRowFieldValues<TData>(
+  table: Table<TData>,
+  field: 'model_name' | 'token_name'
+): string[] {
+  const values: string[] = []
+  for (const row of table.getCoreRowModel().rows) {
+    const record = row.original as Record<string, unknown> | null | undefined
+    const raw = record?.[field]
+    if (typeof raw === 'string' && raw.trim()) {
+      values.push(raw.trim())
+    }
+  }
+  return values
 }
 
 interface CommonLogsFilterBarProps<TData> {
@@ -128,18 +133,42 @@ export function CommonLogsFilterBar<TData>(
   const { sensitiveVisible, setSensitiveVisible } = useUsageLogsContext()
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
 
+  const modelsQuery = useQuery({
+    queryKey: ['usage-logs', 'filter-models', isAdmin],
+    queryFn: async () => {
+      if (isAdmin) {
+        const res = await getEnabledModels()
+        if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+          return res.data
+        }
+      }
+      const userRes = await getUserModels()
+      return userRes.success && Array.isArray(userRes.data) ? userRes.data : []
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+
+  const keysQuery = useQuery({
+    queryKey: ['usage-logs', 'filter-keys'],
+    queryFn: async () => {
+      const res = await getApiKeys({ p: 1, size: 100 })
+      if (!res.success || !Array.isArray(res.data?.items)) return []
+      return res.data.items
+        .map((item) => item.name?.trim())
+        .filter((name): name is string => Boolean(name))
+    },
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+
   const searchState = useMemo<CommonLogDraft>(() => {
     const { start, end } = props.today
     const sourceValues = {
       startTime: searchParams.startTime ?? start.getTime(),
       endTime: searchParams.endTime ?? end.getTime(),
-      channel: searchParams.channel,
       model: searchParams.model,
       token: searchParams.token,
-      group: searchParams.group,
-      username: searchParams.username,
-      requestId: searchParams.requestId,
-      upstreamRequestId: searchParams.upstreamRequestId,
       includeModelTest: searchParams.includeModelTest,
       type: searchParams.type,
     }
@@ -148,13 +177,8 @@ export function CommonLogsFilterBar<TData>(
         ? new Date(searchParams.startTime)
         : start,
       endTime: searchParams.endTime ? new Date(searchParams.endTime) : end,
-      channel: searchParams.channel || undefined,
       model: searchParams.model || undefined,
       token: searchParams.token || undefined,
-      group: searchParams.group || undefined,
-      username: searchParams.username || undefined,
-      requestId: searchParams.requestId || undefined,
-      upstreamRequestId: searchParams.upstreamRequestId || undefined,
     }
     return {
       sourceKey: buildSearchSourceKey(sourceValues),
@@ -166,13 +190,8 @@ export function CommonLogsFilterBar<TData>(
     props.today,
     searchParams.startTime,
     searchParams.endTime,
-    searchParams.channel,
     searchParams.model,
     searchParams.token,
-    searchParams.group,
-    searchParams.username,
-    searchParams.requestId,
-    searchParams.upstreamRequestId,
     searchParams.includeModelTest,
     searchParams.type,
   ])
@@ -199,36 +218,40 @@ export function CommonLogsFilterBar<TData>(
     [searchState]
   )
 
+  const commitFilters = useCallback(
+    (next: {
+      filters: CommonLogFilters
+      logType: LogTypeValue
+      includeModelTest: boolean
+    }) => {
+      const filterParams = buildSearchParams(next.filters, 'common')
+      if (
+        next.filters.startTime?.getTime() === props.today.start.getTime() &&
+        next.filters.endTime?.getTime() === props.today.end.getTime()
+      ) {
+        delete filterParams.startTime
+        delete filterParams.endTime
+      }
+      navigate({
+        to: '/usage-logs/$section',
+        params: { section: 'common' },
+        search: {
+          ...filterParams,
+          type: [next.logType],
+          includeModelTest:
+            isAdmin && next.includeModelTest ? true : undefined,
+          page: 1,
+        },
+      })
+      queryClient.invalidateQueries({ queryKey: ['logs'] })
+      queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
+    },
+    [isAdmin, navigate, props.today, queryClient]
+  )
+
   const handleApply = useCallback(() => {
-    const filterParams = buildSearchParams(filters, 'common')
-    if (
-      filters.startTime?.getTime() === props.today.start.getTime() &&
-      filters.endTime?.getTime() === props.today.end.getTime()
-    ) {
-      delete filterParams.startTime
-      delete filterParams.endTime
-    }
-    navigate({
-      to: '/usage-logs/$section',
-      params: { section: 'common' },
-      search: {
-        ...filterParams,
-        type: [logType],
-        includeModelTest: isAdmin && includeModelTest ? true : undefined,
-        page: 1,
-      },
-    })
-    queryClient.invalidateQueries({ queryKey: ['logs'] })
-    queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
-  }, [
-    filters,
-    includeModelTest,
-    isAdmin,
-    logType,
-    navigate,
-    queryClient,
-    props.today,
-  ])
+    commitFilters({ filters, logType, includeModelTest })
+  }, [commitFilters, filters, includeModelTest, logType])
 
   const handleReset = useCallback(() => {
     const { start, end } = getDefaultTimeRange()
@@ -258,39 +281,55 @@ export function CommonLogsFilterBar<TData>(
     queryClient.invalidateQueries({ queryKey: ['usage-logs-stats'] })
   }, [navigate, queryClient])
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === 'Enter') handleApply()
-    },
-    [handleApply]
-  )
+  const modelOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const model of modelsQuery.data ?? []) {
+      if (model.trim()) set.add(model.trim())
+    }
+    for (const model of collectRowFieldValues(props.table, 'model_name')) {
+      set.add(model)
+    }
+    if (filters.model) set.add(filters.model)
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [filters.model, modelsQuery.data, props.table])
 
-  const hasExpandedFilters =
-    !!filters.token ||
-    !!filters.username ||
-    !!filters.channel ||
-    !!filters.requestId ||
-    !!filters.upstreamRequestId
+  const keyOptions = useMemo(() => {
+    const set = new Set<string>()
+    for (const keyName of keysQuery.data ?? []) {
+      if (keyName.trim()) set.add(keyName.trim())
+    }
+    for (const keyName of collectRowFieldValues(props.table, 'token_name')) {
+      set.add(keyName)
+    }
+    if (filters.token) set.add(filters.token)
+    return [...set].sort((a, b) => a.localeCompare(b))
+  }, [filters.token, keysQuery.data, props.table])
+
+  const modelSelectItems = useMemo(
+    () => [
+      { value: ALL_FILTER_VALUE, label: t('All models') },
+      ...modelOptions.map((model) => ({ value: model, label: model })),
+    ],
+    [modelOptions, t]
+  )
+  const keySelectItems = useMemo(
+    () => [
+      { value: ALL_FILTER_VALUE, label: t('All Keys') },
+      ...keyOptions.map((keyName) => ({ value: keyName, label: keyName })),
+    ],
+    [keyOptions, t]
+  )
 
   const hasTypeFilter = logType !== LOG_TYPE_ALL_VALUE
   const hasModelTestFilter = isAdmin && includeModelTest
   const hasAdditionalFilters =
     filters.startTime?.getTime() !== props.today.start.getTime() ||
     filters.endTime?.getTime() !== props.today.end.getTime() ||
-    !!filters.model ||
-    !!filters.group ||
+    Boolean(filters.model) ||
+    Boolean(filters.token) ||
     hasTypeFilter ||
-    hasModelTestFilter ||
-    hasExpandedFilters
+    hasModelTestFilter
 
-  const expandedFilterCount = [
-    filters.token,
-    isAdmin ? filters.username : undefined,
-    isAdmin ? filters.channel : undefined,
-    filters.requestId,
-    filters.upstreamRequestId,
-  ].filter(Boolean).length
-  const sensitiveType = sensitiveVisible ? 'text' : 'password'
   const logTypeItems = useMemo(
     () =>
       LOG_TYPE_FILTERS.map((type) => ({
@@ -336,7 +375,7 @@ export function CommonLogsFilterBar<TData>(
   )
 
   const dateRangeFilter = (
-    <LogsFilterField wide>
+    <LogsFilterField>
       <CompactDateTimeRangePicker
         start={filters.startTime}
         end={filters.endTime}
@@ -347,27 +386,81 @@ export function CommonLogsFilterBar<TData>(
       />
     </LogsFilterField>
   )
+
   const modelFilter = (
-    <LogsFilterField>
-      <LogsFilterInput
-        placeholder={t('Model Name')}
-        value={filters.model || ''}
-        onChange={(e) => handleChange('model', e.target.value)}
-        onKeyDown={handleKeyDown}
-      />
+    <LogsFilterField className='sm:max-w-[200px]'>
+      <Select
+        items={modelSelectItems}
+        value={filters.model || ALL_FILTER_VALUE}
+        onValueChange={(value) => {
+          const nextModel =
+            value && value !== ALL_FILTER_VALUE ? value : undefined
+          const nextFilters = { ...filters, model: nextModel }
+          setDraft({
+            sourceKey: searchState.sourceKey,
+            filters: nextFilters,
+            logType,
+            includeModelTest,
+          })
+          commitFilters({ filters: nextFilters, logType, includeModelTest })
+        }}
+      >
+        <SelectTrigger>
+          <SelectValue>
+            <span className='truncate'>
+              {filters.model || t('All models')}
+            </span>
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} className='max-h-72'>
+          <SelectGroup>
+            {modelSelectItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
     </LogsFilterField>
   )
-  const groupFilter = (
-    <LogsFilterField>
-      <LogsFilterInput
-        placeholder={t('Group')}
-        type={sensitiveType}
-        value={filters.group || ''}
-        onChange={(e) => handleChange('group', e.target.value)}
-        onKeyDown={handleKeyDown}
-      />
+
+  const keyFilter = (
+    <LogsFilterField className='sm:max-w-[200px]'>
+      <Select
+        items={keySelectItems}
+        value={filters.token || ALL_FILTER_VALUE}
+        onValueChange={(value) => {
+          const nextToken =
+            value && value !== ALL_FILTER_VALUE ? value : undefined
+          const nextFilters = { ...filters, token: nextToken }
+          setDraft({
+            sourceKey: searchState.sourceKey,
+            filters: nextFilters,
+            logType,
+            includeModelTest,
+          })
+          commitFilters({ filters: nextFilters, logType, includeModelTest })
+        }}
+      >
+        <SelectTrigger>
+          <SelectValue>
+            <span className='truncate'>{filters.token || t('All Keys')}</span>
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false} className='max-h-72'>
+          <SelectGroup>
+            {keySelectItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
     </LogsFilterField>
   )
+
   const typeFilter = (
     <LogsFilterField>
       <Select
@@ -440,56 +533,6 @@ export function CommonLogsFilterBar<TData>(
       </Select>
     </LogsFilterField>
   ) : null
-  const advancedFilters = (
-    <>
-      <LogsFilterField>
-        <LogsFilterInput
-          placeholder={t('Token Name')}
-          type={sensitiveType}
-          value={filters.token || ''}
-          onChange={(e) => handleChange('token', e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-      </LogsFilterField>
-      {isAdmin && (
-        <LogsFilterField>
-          <LogsFilterInput
-            placeholder={t('Username')}
-            type={sensitiveType}
-            value={filters.username || ''}
-            onChange={(e) => handleChange('username', e.target.value)}
-            onKeyDown={handleKeyDown}
-          />
-        </LogsFilterField>
-      )}
-      {isAdmin && (
-        <LogsFilterField>
-          <LogsFilterInput
-            placeholder={t('Channel ID')}
-            value={filters.channel || ''}
-            onChange={(e) => handleChange('channel', e.target.value)}
-            onKeyDown={handleKeyDown}
-          />
-        </LogsFilterField>
-      )}
-      <LogsFilterField>
-        <LogsFilterInput
-          placeholder={t('Request ID')}
-          value={filters.requestId || ''}
-          onChange={(e) => handleChange('requestId', e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-      </LogsFilterField>
-      <LogsFilterField>
-        <LogsFilterInput
-          placeholder={t('Upstream Request ID')}
-          value={filters.upstreamRequestId || ''}
-          onChange={(e) => handleChange('upstreamRequestId', e.target.value)}
-          onKeyDown={handleKeyDown}
-        />
-      </LogsFilterField>
-    </>
-  )
 
   return (
     <LogsFilterToolbar
@@ -500,32 +543,28 @@ export function CommonLogsFilterBar<TData>(
         <>
           {dateRangeFilter}
           {modelFilter}
-          {groupFilter}
+          {keyFilter}
           {typeFilter}
           {modelTestFilter}
         </>
       }
-      advancedFilters={advancedFilters}
       mobilePinnedFilters={dateRangeFilter}
       mobileFilters={
         <>
           {modelFilter}
-          {groupFilter}
+          {keyFilter}
           {typeFilter}
           {modelTestFilter}
-          {advancedFilters}
         </>
       }
       mobileFilterCount={
         [
           filters.model,
-          filters.group,
+          filters.token,
           hasTypeFilter,
           hasModelTestFilter,
-        ].filter(Boolean).length + expandedFilterCount
+        ].filter(Boolean).length
       }
-      hasAdvancedActiveFilters={hasExpandedFilters}
-      advancedFilterCount={expandedFilterCount}
       hasActiveFilters={hasAdditionalFilters}
       onSearch={handleApply}
       searchLoading={fetchingLogs > 0}

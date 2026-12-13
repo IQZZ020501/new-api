@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Link } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
 import { Menu } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,22 +36,46 @@ type TopNavProps = React.HTMLAttributes<HTMLElement> & {
   links: TopNavLink[]
 }
 
+const PUBLIC_PATHS = new Set([
+  '/',
+  '/pricing',
+  '/channel-status',
+  '/rankings',
+  '/about',
+  '/docs',
+])
+
 /**
  * 顶部导航栏组件
  * 在大屏幕显示水平导航，在小屏幕显示下拉菜单
  */
 export function TopNav({ className, links, ...props }: TopNavProps) {
   const { t } = useTranslation()
-  // 规范化链接，确保所有可选属性都有默认值
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+
   const normalizedLinks = useMemo(
     () =>
-      links.map((link) => ({
-        isActive: false,
-        disabled: false,
-        external: false,
-        ...link,
-      })),
-    [links]
+      links.map((link) => {
+        let computedActive = link.isActive
+        if (computedActive === undefined) {
+          if (link.href === '/dashboard') {
+            computedActive =
+              !PUBLIC_PATHS.has(pathname) && !pathname.startsWith('/pricing/')
+          } else if (link.href === '/') {
+            computedActive = pathname === '/'
+          } else {
+            computedActive =
+              pathname === link.href || pathname.startsWith(`${link.href}/`)
+          }
+        }
+        return {
+          disabled: false,
+          external: false,
+          ...link,
+          isActive: computedActive,
+        }
+      }),
+    [links, pathname]
   )
 
   return (
@@ -105,10 +129,7 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
 
       {/* 桌面端水平导航 */}
       <nav
-        className={cn(
-          'hidden items-center space-x-4 lg:flex lg:space-x-4 xl:space-x-6',
-          className
-        )}
+        className={cn('hidden items-center gap-1 lg:flex', className)}
         {...props}
       >
         {normalizedLinks.map(({ title, href, isActive, disabled, external }) =>
@@ -118,7 +139,12 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
               href={href}
               target='_blank'
               rel='noopener noreferrer'
-              className={`hover:text-primary text-sm font-medium whitespace-nowrap transition-colors ${isActive ? '' : 'text-muted-foreground'}`}
+              className={cn(
+                'rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors',
+                isActive
+                  ? 'bg-foreground/[0.07] text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
               {title}
             </a>
@@ -127,7 +153,13 @@ export function TopNav({ className, links, ...props }: TopNavProps) {
               key={`${title}-${href}`}
               to={href}
               disabled={disabled}
-              className={`hover:text-primary text-sm font-medium whitespace-nowrap transition-colors ${isActive ? '' : 'text-muted-foreground'}`}
+              className={cn(
+                'rounded-full px-3 py-1 text-[13px] font-medium whitespace-nowrap transition-colors',
+                isActive
+                  ? 'bg-foreground/[0.07] text-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+                disabled && 'pointer-events-none opacity-50'
+              )}
             >
               {title}
             </Link>

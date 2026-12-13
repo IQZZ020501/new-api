@@ -21,7 +21,6 @@ import { memo, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
-import { IconBadge } from '@/components/ui/icon-badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { getUptimeStatus } from '@/features/dashboard/api'
 import type {
@@ -97,10 +96,11 @@ export function UptimePanel() {
   return (
     <PanelWrapper
       title={
-        <span className='flex items-center gap-2'>
-          <IconBadge tone='success' size='sm'>
-            <Activity />
-          </IconBadge>
+        <span className='flex items-center gap-2 text-[13px] font-medium'>
+          <Activity
+            className='text-muted-foreground size-3.5 shrink-0'
+            aria-hidden='true'
+          />
           {t('Uptime')}
         </span>
       }

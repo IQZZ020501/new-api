@@ -146,13 +146,13 @@ describe('Channel status', () => {
     assert.match(html, /· 0.00%/)
     assert.match(html, /360ms/)
     assert.match(html, /61.0 t\/s/)
-    assert.match(html, /rounded-\[2px\] bg-red-500/)
+    assert.match(html, /rounded-\[2px\][^"]*bg-red-500/)
     assert.equal(
-      (html.match(/rounded-\[2px\] bg-emerald-500/g) ?? []).length,
+      (html.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
       1
     )
     assert.equal(
-      (html.match(/rounded-\[2px\] bg-muted-foreground\/15/g) ?? []).length,
+      (html.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? []).length,
       22
     )
   })
@@ -170,11 +170,12 @@ describe('Channel status', () => {
     const passHtml = renderModels([testOnlyPass])
     assert.match(passHtml, /Current status<\/span><span[^>]*>Healthy/)
     assert.equal(
-      (passHtml.match(/rounded-\[2px\] bg-emerald-500/g) ?? []).length,
+      (passHtml.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
       2
     )
     assert.equal(
-      (passHtml.match(/rounded-\[2px\] bg-muted-foreground\/15/g) ?? []).length,
+      (passHtml.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? [])
+        .length,
       22
     )
     assert.match(passHtml, /100\.00% \(Channel test\)/)
@@ -194,10 +195,10 @@ describe('Channel status', () => {
     const failHtml = renderModels([testOnlyFail])
     assert.match(failHtml, /Current status<\/span><span[^>]*>Unhealthy/)
     assert.equal(
-      (failHtml.match(/rounded-\[2px\] bg-red-500/g) ?? []).length,
+      (failHtml.match(/rounded-\[2px\][^"]*bg-red-500/g) ?? []).length,
       1
     )
-    assert.doesNotMatch(failHtml, /rounded-\[2px\] bg-emerald-500/)
+    assert.doesNotMatch(failHtml, /rounded-\[2px\][^"]*bg-emerald-500/)
     assert.match(failHtml, /0\.00% \(Channel test\)/)
 
     // Actual requests take priority over channel tests in the same hour and in summary metrics.
@@ -213,11 +214,11 @@ describe('Channel status', () => {
     const mixedHtml = renderModels([mixed])
     // Slot 21: test 100% (green), Slot 22: real request 100% overrides test 0% (green), Slot 23: real request 0% overrides test 100% (red)
     assert.equal(
-      (mixedHtml.match(/rounded-\[2px\] bg-emerald-500/g) ?? []).length,
+      (mixedHtml.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
       2
     )
     assert.equal(
-      (mixedHtml.match(/rounded-\[2px\] bg-red-500/g) ?? []).length,
+      (mixedHtml.match(/rounded-\[2px\][^"]*bg-red-500/g) ?? []).length,
       1
     )
     assert.match(mixedHtml, /98\.00%/)
@@ -239,5 +240,29 @@ describe('Channel status', () => {
     assert.match(html, /No samples/)
     assert.doesNotMatch(html, /\b0\.00%|NaN/)
     assert.match(renderModels([]), /No models available/)
+  })
+  test('surfaces unhealthy models first and displays overall health summary', () => {
+    const healthy: ChannelStatusRow = {
+      model_name: 'Alpha Healthy',
+      enabled: true,
+      last_test: { tested_at: 1800000000, success_rate: 100 },
+    }
+    const critical: ChannelStatusRow = {
+      model_name: 'Zeta Broken',
+      enabled: true,
+      last_test: { tested_at: 1800000000, success_rate: 0 },
+    }
+    const { visible } = filterModels([healthy, idle, critical], '', 'all')
+    assert.deepEqual(
+      visible.map((row) => row.model_name),
+      ['Zeta Broken', 'Alpha Healthy', 'Beta']
+    )
+    const disruptionHtml = renderModels([healthy, critical])
+    assert.match(disruptionHtml, /1 models currently unhealthy/)
+    assert.match(disruptionHtml, /24 hours ago/)
+    assert.match(disruptionHtml, /Now/)
+
+    const healthyHtml = renderModels([healthy])
+    assert.match(healthyHtml, /All active models operational/)
   })
 })

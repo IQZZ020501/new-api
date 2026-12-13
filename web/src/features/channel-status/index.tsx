@@ -44,33 +44,25 @@ export function ChannelStatus() {
   const updated = data && new Date(data.updated_at * 1000)
   return (
     <PublicLayout showMainContainer={false}>
-      <main className='mx-auto w-full max-w-6xl px-4 pt-20 pb-12 sm:px-6 sm:pt-24'>
-        <PageTransition className='space-y-6'>
-          <div className='flex flex-wrap items-center justify-between gap-3'>
-            <div>
-              <div className='flex flex-wrap items-center gap-3'>
-                <h1 className='text-2xl font-semibold tracking-tight sm:text-[28px]'>
-                  {t('Channel status')}
-                </h1>
-                {data && (
-                  <span className='bg-muted text-muted-foreground rounded-md px-2 py-1 text-xs font-medium'>
-                    {t('{{count}} models', { count: data.models.length })}
-                  </span>
-                )}
-              </div>
-              <p className='text-muted-foreground mt-2 text-sm'>
-                {t(
-                  'Based on channel tests and actual requests. Updates every 30 minutes.'
-                )}
-              </p>
-            </div>
-            <div className='flex items-center gap-3'>
+      <PageTransition className='min-h-full'>
+        {/* Apple System Status White/Black Hero Stage */}
+        <section className='border-b border-black/[0.05] bg-white px-4 pt-10 pb-9 sm:px-6 sm:pt-14 sm:pb-11 dark:border-white/[0.08] dark:bg-black'>
+          <div className='mx-auto flex max-w-3xl flex-col items-center text-center'>
+            <h1 className='text-foreground text-[clamp(2rem,4vw,2.9rem)] leading-[1.08] font-semibold tracking-[-0.035em]'>
+              {t('Channel status')}
+            </h1>
+            <p className='text-muted-foreground mt-3 max-w-xl text-[15px] leading-relaxed sm:text-[17px]'>
+              {t(
+                'Based on channel tests and actual requests. Updates every 30 minutes.'
+              )}
+            </p>
+            <div className='mt-6 flex flex-wrap items-center justify-center gap-3'>
               {updated && (
                 <span className='text-muted-foreground text-xs'>
                   {t('Updated')}{' '}
                   <time
                     dateTime={updated.toISOString()}
-                    className='tabular-nums'
+                    className='text-foreground/80 font-medium tabular-nums'
                   >
                     {updated.toLocaleTimeString(undefined, {
                       hourCycle: 'h23',
@@ -79,9 +71,12 @@ export function ChannelStatus() {
                 </span>
               )}
               <Button
-                variant='outline'
+                type='button'
+                variant='ghost'
+                size='sm'
                 disabled={isFetching}
                 onClick={() => void refetch()}
+                className='bg-background text-foreground hover:bg-muted h-8.5 gap-1.5 rounded-full px-4 text-xs font-medium shadow-none dark:bg-white/[0.08] dark:hover:bg-white/[0.14]'
               >
                 <RefreshCw
                   aria-hidden
@@ -94,29 +89,40 @@ export function ChannelStatus() {
               </Button>
             </div>
           </div>
-          {isLoading && (
-            <div
-              role='status'
-              aria-label={t('Loading...')}
-              className='space-y-3'
-            >
-              <Skeleton className='h-9 w-64 max-w-full' />
-              <Skeleton className='h-80 w-full rounded-xl' />
-            </div>
-          )}
-          {isError && (
-            <p
-              role='alert'
-              className='text-destructive rounded-lg border px-4 py-3 text-sm'
-            >
-              {data
-                ? t('Refresh failed. Showing the last successful update.')
-                : t('Failed to load channel status')}
-            </p>
-          )}
-          {data && <ModelStatusList snapshot={data} />}
-        </PageTransition>
-      </main>
+        </section>
+
+        {/* Telemetry Showcase Canvas */}
+        <main className='mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 sm:py-10'>
+          <div className='space-y-6'>
+            {isLoading && (
+              <div
+                role='status'
+                aria-label={t('Loading...')}
+                className='space-y-5'
+              >
+                <Skeleton className='h-36 w-full rounded-[28px]' />
+                <div className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
+                  <Skeleton className='h-44 w-full rounded-[24px]' />
+                  <Skeleton className='h-44 w-full rounded-[24px]' />
+                  <Skeleton className='h-44 w-full rounded-[24px]' />
+                  <Skeleton className='h-44 w-full rounded-[24px]' />
+                </div>
+              </div>
+            )}
+            {isError && (
+              <p
+                role='alert'
+                className='bg-card text-destructive rounded-[20px] px-5 py-4 text-sm ring-1 ring-red-500/20'
+              >
+                {data
+                  ? t('Refresh failed. Showing the last successful update.')
+                  : t('Failed to load channel status')}
+              </p>
+            )}
+            {data && <ModelStatusList snapshot={data} />}
+          </div>
+        </main>
+      </PageTransition>
     </PublicLayout>
   )
 }

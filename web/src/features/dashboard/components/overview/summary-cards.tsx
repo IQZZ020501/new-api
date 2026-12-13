@@ -250,106 +250,102 @@ export function SummaryCards() {
   })
 
   return (
-    <div className='bg-card overflow-hidden rounded-2xl border shadow-xs'>
-      <div className='grid xl:grid-cols-[minmax(0,1fr)_19rem]'>
-        <div className='flex flex-col gap-2.5 p-3 sm:gap-3 sm:p-5'>
-          <div className='flex flex-wrap items-start justify-between gap-3'>
-            <div className='flex flex-col gap-1'>
-              <h3 className='text-sm font-semibold sm:text-base'>
-                {t('Usage at a glance')}
-              </h3>
-              <p className='text-muted-foreground text-xs sm:text-sm'>
-                {t('Monitor balance, usage, and request volume')}
-              </p>
-            </div>
+    <div className='bg-card flex h-full flex-col justify-between rounded-[24px] p-6 shadow-[0_2px_20px_rgba(0,0,0,0.04)] sm:p-7 dark:ring-1 dark:ring-white/[0.08]'>
+      {/* Apple Hero Balance Header */}
+      <div className='flex flex-col justify-between gap-4 sm:flex-row sm:items-end'>
+        <div className='min-w-0 space-y-2'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <span className='text-muted-foreground text-[13px] font-medium'>
+              {t('Credit remaining')}
+            </span>
+            <span className='bg-muted/80 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium'>
+              <span
+                className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
+                aria-hidden='true'
+              />
+              <span className='text-foreground/80'>
+                {t(healthCfg.labelKey)}
+              </span>
+            </span>
           </div>
-          <StaggerContainer className='grid grid-cols-3 gap-1.5 sm:gap-3'>
-            {items.map((it) => (
-              <StaggerItem
-                key={it.key}
-                className='bg-background/60 rounded-lg border px-2 py-1.5 sm:rounded-xl sm:p-3'
-              >
-                <StatCard
-                  title={it.title}
-                  value={it.value}
-                  description={it.desc}
-                  icon={it.icon}
-                  tone={it.tone}
-                  sparkline={it.sparkline}
-                  sparklineVariant={it.sparklineVariant}
-                  loading={loading}
-                  compactMobile
-                />
-              </StaggerItem>
-            ))}
-          </StaggerContainer>
+          <div className='text-foreground text-4xl font-semibold tracking-[-0.035em] tabular-nums sm:text-[42px]'>
+            {formatQuota(remainQuota)}
+          </div>
         </div>
 
-        <div className='flex flex-col justify-between gap-3 border-t bg-[linear-gradient(135deg,color-mix(in_oklch,var(--overview-accent-2)_12%,var(--background))_0%,color-mix(in_oklch,oklch(0.82_0.04_155)_8%,var(--background))_48%,color-mix(in_oklch,var(--overview-accent-1)_7%,var(--background))_100%)] p-3 sm:gap-4 sm:p-5 xl:border-t-0 xl:border-l'>
-          <div className='flex flex-col gap-2 sm:gap-3'>
-            <div className='flex items-center justify-between'>
-              <span className='text-muted-foreground text-xs font-medium'>
-                {t('Credit remaining')}
-              </span>
-              <span className='flex items-center gap-1.5'>
-                <span
-                  className={cn('size-1.5 rounded-full', healthCfg.dotClass)}
+        <div className='flex flex-wrap items-center gap-4'>
+          <div className='flex items-center gap-4 text-xs'>
+            <div>
+              <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none'>
+                <Flame
+                  className='size-3 shrink-0 opacity-70'
                   aria-hidden='true'
                 />
-                <span className='text-muted-foreground text-[11px] font-medium'>
-                  {t(healthCfg.labelKey)}
-                </span>
-              </span>
-            </div>
-
-            <div className='font-mono text-xl font-semibold tracking-tight sm:text-2xl'>
-              {formatQuota(remainQuota)}
-            </div>
-
-            <div className='grid grid-cols-2 gap-2'>
-              <div className='bg-background/60 rounded-lg px-2.5 py-2'>
-                <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
-                  <Flame className='size-3 shrink-0' aria-hidden='true' />
-                  <span className='truncate'>{t('Last 24h usage')}</span>
-                </div>
-                <div className='text-foreground mt-1.5 truncate text-xs font-semibold tabular-nums'>
-                  {formatQuota(recentUsage)}
-                </div>
+                <span>{t('Last 24h usage')}</span>
               </div>
-              <div className='bg-background/60 rounded-lg px-2.5 py-2'>
-                <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none font-medium'>
-                  {runwayDays !== null && runwayDays < 3 ? (
-                    <TrendingDown
-                      className='size-3 shrink-0'
-                      aria-hidden='true'
-                    />
-                  ) : (
-                    <ShieldCheck
-                      className='size-3 shrink-0'
-                      aria-hidden='true'
-                    />
-                  )}
-                  <span className='truncate'>{t('Runway')}</span>
-                </div>
-                <div
-                  className={cn(
-                    'mt-1.5 truncate text-xs font-semibold tabular-nums',
-                    healthLevel === 'critical' && 'text-destructive',
-                    healthLevel === 'caution' && 'text-warning'
-                  )}
-                >
-                  {runwayDisplay}
-                </div>
+              <div className='text-foreground mt-1 text-[13px] font-semibold tabular-nums'>
+                {formatQuota(recentUsage)}
+              </div>
+            </div>
+            <div className='bg-border/70 h-6 w-px' />
+            <div>
+              <div className='text-muted-foreground flex items-center gap-1 text-[11px] leading-none'>
+                {runwayDays !== null && runwayDays < 3 ? (
+                  <TrendingDown
+                    className='size-3 shrink-0 opacity-70'
+                    aria-hidden='true'
+                  />
+                ) : (
+                  <ShieldCheck
+                    className='size-3 shrink-0 opacity-70'
+                    aria-hidden='true'
+                  />
+                )}
+                <span>{t('Runway')}</span>
+              </div>
+              <div
+                className={cn(
+                  'mt-1 text-[13px] font-semibold tabular-nums',
+                  healthLevel === 'critical' && 'text-destructive',
+                  healthLevel === 'caution' && 'text-warning'
+                )}
+              >
+                {runwayDisplay}
               </div>
             </div>
           </div>
-
-          <Button className='justify-between' render={<Link to='/wallet' />}>
+          <Button
+            size='sm'
+            className='h-9 gap-1.5 rounded-full px-4.5 text-[13px] font-medium shadow-none'
+            render={<Link to='/wallet' />}
+          >
             <span>{t('Wallet')}</span>
-            <ArrowRight data-icon='inline-end' />
+            <ArrowRight className='size-3.5' />
           </Button>
         </div>
       </div>
+
+      {/* 3 Apple Inset Ceramic Sub-Tiles */}
+      <StaggerContainer className='mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3'>
+        {items.map((it) => (
+          <StaggerItem
+            key={it.key}
+            className='bg-background/85 flex flex-col justify-center rounded-2xl p-4 transition-colors dark:bg-white/[0.04]'
+          >
+            <StatCard
+              title={it.title}
+              value={it.value}
+              description={it.desc}
+              icon={it.icon}
+              tone={it.tone}
+              sparkline={it.sparkline}
+              sparklineVariant={it.sparklineVariant}
+              loading={loading}
+              compactMobile
+            />
+          </StaggerItem>
+        ))}
+      </StaggerContainer>
     </div>
   )
 }

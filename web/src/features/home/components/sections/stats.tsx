@@ -105,24 +105,24 @@ export function Stats(_props: StatsProps) {
   ]
 
   return (
-    <div className='border-border/40 bg-muted/10 relative z-10 border-y'>
-      <div className='mx-auto max-w-6xl px-6 py-10 md:py-12'>
-        <div className='grid grid-cols-2 gap-8 md:grid-cols-4 md:gap-12'>
+    <section className='bg-background relative z-10 px-4 py-14 sm:px-6 md:py-20'>
+      <div className='mx-auto max-w-5xl'>
+        <div className='grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-5'>
           {stats.map((s) => (
             <div
               key={s.label}
-              className='flex flex-col items-center text-center'
+              className='bg-card flex flex-col items-start rounded-[24px] p-6 shadow-[0_2px_16px_rgba(0,0,0,0.03)] sm:p-7 dark:ring-1 dark:ring-white/[0.08]'
             >
-              <span className='text-2xl font-bold tracking-tight md:text-3xl'>
+              <span className='text-foreground text-3xl font-semibold tracking-[-0.04em] sm:text-4xl'>
                 <Counter end={s.end} suffix={s.suffix} decimals={s.decimals} />
               </span>
-              <span className='text-muted-foreground mt-1.5 text-xs'>
+              <span className='text-muted-foreground mt-2 text-xs font-medium sm:text-[13px]'>
                 {s.label}
               </span>
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   )
 }

@@ -115,8 +115,8 @@ const LazyFlowCharts = lazy(() =>
 
 function LogStatCardsFallback() {
   return (
-    <div className='@container/stats overflow-hidden rounded-lg border'>
-      <div className='divide-border/60 grid grid-cols-2 divide-x @lg/stats:grid-cols-3 @4xl/stats:grid-cols-6'>
+    <div className='bg-card @container/stats overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]'>
+      <div className='divide-border/50 grid grid-cols-2 divide-x @lg/stats:grid-cols-3 @4xl/stats:grid-cols-6'>
         {LOG_STAT_CARD_FALLBACK_KEYS.map((key) => (
           <div
             key={key}
@@ -137,13 +137,13 @@ function LogStatCardsFallback() {
 
 function ModelChartsFallback() {
   return (
-    <div className='overflow-hidden rounded-lg border'>
-      <div className='flex items-center justify-between border-b px-4 py-3 sm:px-5'>
-        <Skeleton className='h-5 w-32' />
-        <Skeleton className='h-8 w-72' />
+    <div className='bg-card overflow-hidden rounded-[24px] shadow-[0_2px_20px_rgba(0,0,0,0.04)] dark:ring-1 dark:ring-white/[0.08]'>
+      <div className='border-border/50 flex items-center justify-between border-b px-6 py-4'>
+        <Skeleton className='h-4 w-32' />
+        <Skeleton className='h-7 w-56 rounded-full' />
       </div>
-      <div className='h-96 p-2'>
-        <Skeleton className='h-full w-full' />
+      <div className='h-96 p-4'>
+        <Skeleton className='h-full w-full rounded-2xl' />
       </div>
     </div>
   )
@@ -151,7 +151,7 @@ function ModelChartsFallback() {
 
 function PerformanceOverviewFallback() {
   return (
-    <div className='overflow-hidden rounded-lg border'>
+    <div className='bg-card overflow-hidden rounded-[20px] shadow-[0_2px_16px_rgba(0,0,0,0.035)] dark:ring-1 dark:ring-white/[0.08]'>
       <div className='flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-5'>
         <div className='flex items-center gap-2'>
           <Skeleton className='h-4 w-24' />
@@ -315,50 +315,50 @@ export function Dashboard() {
 
   return (
     <SectionPageLayout>
-      <SectionPageLayout.Title>{t(meta.titleKey)}</SectionPageLayout.Title>
+      <SectionPageLayout.Title>
+        {showSectionTabs ? t('Dashboard') : t(meta.titleKey)}
+      </SectionPageLayout.Title>
+      {showSectionTabs && (
+        <SectionPageLayout.HeaderExtra>
+          <Tabs value={activeSection} onValueChange={handleSectionChange}>
+            <TabsList className='bg-foreground/[0.06] h-9 rounded-full p-1'>
+              {visibleSections.map((section) => (
+                <TabsTrigger
+                  key={section}
+                  value={section}
+                  className='data-active:bg-card rounded-full px-3.5 text-xs font-medium data-active:shadow-xs'
+                >
+                  {t(SECTION_META[section].titleKey)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </SectionPageLayout.HeaderExtra>
+      )}
+      {sectionActions != null && (
+        <SectionPageLayout.Actions>{sectionActions}</SectionPageLayout.Actions>
+      )}
       <SectionPageLayout.Content>
-        <div className='space-y-3 sm:space-y-4'>
-          {activeSection !== 'overview' && (
-            <div className='flex flex-wrap items-center justify-between gap-1.5 sm:gap-2'>
-              {showSectionTabs ? (
-                <Tabs value={activeSection} onValueChange={handleSectionChange}>
-                  <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
-                    {visibleSections.map((section) => (
-                      <TabsTrigger key={section} value={section}>
-                        {t(SECTION_META[section].titleKey)}
-                      </TabsTrigger>
-                    ))}
-                  </TabsList>
-                </Tabs>
-              ) : (
-                <div />
-              )}
-              {sectionActions != null && (
-                <div className='flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2'>
-                  {sectionActions}
-                </div>
-              )}
-            </div>
-          )}
-          {activeSection === 'overview' && <OverviewDashboard />}
-          {activeSection === 'models' && (
-            <>
-              <FadeIn>
-                <Suspense fallback={<LogStatCardsFallback />}>
-                  <LazyLogStatCards
-                    filters={modelFilters}
-                    onDataUpdate={handleDataUpdate}
-                  />
+        {activeSection === 'overview' && <OverviewDashboard />}
+        {activeSection === 'models' && (
+          <div className='mx-auto flex w-full max-w-6xl flex-col gap-5'>
+            <FadeIn>
+              <Suspense fallback={<LogStatCardsFallback />}>
+                <LazyLogStatCards
+                  filters={modelFilters}
+                  onDataUpdate={handleDataUpdate}
+                />
+              </Suspense>
+            </FadeIn>
+            {isAdmin && (
+              <FadeIn delay={0.04}>
+                <Suspense fallback={<PerformanceOverviewFallback />}>
+                  <LazyPerformanceOverview />
                 </Suspense>
               </FadeIn>
-              {isAdmin && (
-                <FadeIn delay={0.05}>
-                  <Suspense fallback={<PerformanceOverviewFallback />}>
-                    <LazyPerformanceOverview />
-                  </Suspense>
-                </FadeIn>
-              )}
-              <FadeIn delay={0.1}>
+            )}
+            <div className='grid grid-cols-1 gap-5 2xl:grid-cols-2'>
+              <FadeIn delay={0.08}>
                 <Suspense fallback={<ModelChartsFallback />}>
                   <LazyConsumptionDistributionChart
                     data={modelData}
@@ -372,7 +372,7 @@ export function Dashboard() {
                   />
                 </Suspense>
               </FadeIn>
-              <FadeIn delay={0.15}>
+              <FadeIn delay={0.12}>
                 <Suspense fallback={<ModelChartsFallback />}>
                   <LazyModelCharts
                     data={modelData}
@@ -384,9 +384,11 @@ export function Dashboard() {
                   />
                 </Suspense>
               </FadeIn>
-            </>
-          )}
-          {activeSection === 'users' && (
+            </div>
+          </div>
+        )}
+        {activeSection === 'users' && (
+          <div className='mx-auto w-full max-w-6xl'>
             <FadeIn>
               <Suspense fallback={<ModelChartsFallback />}>
                 <LazyUserCharts
@@ -395,8 +397,10 @@ export function Dashboard() {
                 />
               </Suspense>
             </FadeIn>
-          )}
-          {activeSection === 'flow' && (
+          </div>
+        )}
+        {activeSection === 'flow' && (
+          <div className='mx-auto w-full max-w-6xl'>
             <FadeIn>
               <Suspense fallback={<ModelChartsFallback />}>
                 <LazyFlowCharts
@@ -405,8 +409,8 @@ export function Dashboard() {
                 />
               </Suspense>
             </FadeIn>
-          )}
-        </div>
+          </div>
+        )}
       </SectionPageLayout.Content>
     </SectionPageLayout>
   )

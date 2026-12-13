@@ -19,7 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: 'Public Sans', sans-serif;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text',
+    'PingFang SC', 'Hiragino Sans GB', 'Helvetica Neue', 'Public Sans',
+    sans-serif;
   /* Editorial serif token — the body face used by the `serif` font axis
    * and by presets that opt in (currently Anthropic). Lora carries only
    * Latin glyphs, so the stack walks through CJK serifs (Noto / Source Han
@@ -94,8 +97,8 @@ For commercial licensing, please contact support@quantumnous.com
 }
 
 :root {
-  --radius: 1rem;
-  --app-header-height: 3rem;
+  --radius: 0.75rem;
+  --app-header-height: 3.25rem;
   /* Static build-channel fallback consumed when JS hasn't booted yet. */
   --app-rev: '2k6e8r7p';
   /* Currently active body font. The font axis swaps this between
@@ -103,145 +106,127 @@ For commercial licensing, please contact support@quantumnous.com
    * in theme-presets.css. Default mirrors `--font-sans` so behavior is
    * identical when no font preference is set. */
   --font-body: var(--font-sans);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  /* Apple Official Light — #F5F5F7 Aluminum Mist, Pure #FFFFFF Surfaces, #0071E3 Apple Blue */
+  --background: oklch(0.968 0.002 260);
+  --foreground: oklch(0.228 0.004 265);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.228 0.004 265);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.692 0.141 243.716);
+  --popover-foreground: oklch(0.228 0.004 265);
+  --primary: oklch(0.546 0.215 256);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0 0);
-  --secondary-foreground: oklch(0.42 0.16 250);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.49 0 0);
-  --accent: color-mix(in oklch, var(--primary) 12%, var(--background));
-  --accent-foreground: oklch(0.145 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.596 0.145 163.225);
-  --success-foreground: oklch(0.985 0 0);
-  --warning: oklch(0.681 0.162 75.834);
-  --warning-foreground: oklch(0.145 0 0);
-  --info: oklch(0.588 0.158 241.966);
-  --info-foreground: oklch(0.985 0 0);
-  --neutral: oklch(0.708 0 0);
-  --neutral-foreground: oklch(0.145 0 0);
-  --border: oklch(0.93 0 0);
-  --input: oklch(0.93 0 0);
-  --ring: oklch(0.708 0.16 249.003);
-  --chart-1: oklch(0.72 0.18 250);
-  --chart-2: oklch(0.65 0.15 200);
-  --chart-3: oklch(0.7 0.12 280);
-  --chart-4: oklch(0.68 0.19 325);
-  --chart-5: oklch(0.68 0.16 155);
-  --overview-accent-1: oklch(0.72 0.18 250);
-  --overview-accent-2: oklch(0.65 0.15 200);
-  --overview-accent-3: oklch(0.7 0.12 280);
-  --sidebar: color-mix(in oklch, var(--foreground) 0.5%, var(--background));
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.64 0.197 253.892);
+  --secondary: oklch(0.935 0.003 265);
+  --secondary-foreground: oklch(0.228 0.004 265);
+  --muted: oklch(0.938 0.003 265);
+  --muted-foreground: oklch(0.54 0.006 265);
+  --accent: oklch(0.935 0.003 265);
+  --accent-foreground: oklch(0.228 0.004 265);
+  --destructive: oklch(0.59 0.23 27);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.62 0.18 148);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.74 0.17 70);
+  --warning-foreground: oklch(0.228 0.004 265);
+  --info: oklch(0.546 0.215 256);
+  --info-foreground: oklch(1 0 0);
+  --neutral: oklch(0.68 0.006 265);
+  --neutral-foreground: oklch(0.228 0.004 265);
+  --border: oklch(0 0 0 / 8%);
+  --input: oklch(0 0 0 / 12%);
+  --ring: oklch(0.546 0.215 256);
+  --chart-1: oklch(0.546 0.215 256);
+  --chart-2: oklch(0.64 0.18 148);
+  --chart-3: oklch(0.72 0.17 65);
+  --chart-4: oklch(0.62 0.2 302);
+  --chart-5: oklch(0.64 0.16 218);
+  --overview-accent-1: oklch(0.546 0.215 256);
+  --overview-accent-2: oklch(0.64 0.18 148);
+  --overview-accent-3: oklch(0.66 0.15 232);
+  --sidebar: oklch(0.988 0.001 260);
+  --sidebar-foreground: oklch(0.32 0.005 265);
+  --sidebar-primary: oklch(0.546 0.215 256);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: color-mix(in oklch, var(--primary) 12%, var(--background));
-  --sidebar-accent-foreground: oklch(0.579 0.196 255.909);
-  --sidebar-border: oklch(0.93 0 0);
-  --sidebar-ring: oklch(0.58 0.2 250);
-  --skeleton-base: oklch(0.97 0 0);
-  --skeleton-highlight: oklch(0.985 0 0);
-  --table-row: var(--background);
-  --table-header: color-mix(
-    in oklch,
-    var(--foreground) 1.5%,
-    var(--background)
-  );
-  --table-header-hover: color-mix(
-    in oklch,
-    var(--foreground) 3%,
-    var(--background)
-  );
-  /* Disabled rows: kept subtle so they read as "quiet", not as a colored
-     alert state. */
-  --table-disabled: color-mix(
-    in oklch,
-    var(--foreground) 3%,
-    var(--background)
-  );
+  --sidebar-accent: oklch(0.546 0.215 256 / 10%);
+  --sidebar-accent-foreground: oklch(0.51 0.21 256);
+  --sidebar-border: oklch(0 0 0 / 7%);
+  --sidebar-ring: oklch(0.546 0.215 256);
+  --skeleton-base: oklch(0.935 0.003 265);
+  --skeleton-highlight: oklch(0.985 0.001 265);
+  --table-row: var(--card);
+  --table-header: oklch(0.982 0.001 260);
+  --table-header-hover: oklch(0.955 0.003 265);
+  --table-disabled: color-mix(in oklch, var(--foreground) 2.5%, var(--card));
   --table-disabled-hover: color-mix(
     in oklch,
-    var(--foreground) 4.5%,
-    var(--background)
+    var(--foreground) 4%,
+    var(--card)
   );
   --table-disabled-border: color-mix(
     in oklch,
-    var(--foreground) 16%,
-    var(--background)
+    var(--foreground) 12%,
+    var(--card)
   );
 }
 
 .dark {
-  /* OpenAI-like dark mode with a crisp charcoal canvas. */
-  --background: oklch(0.235 0 0);
-  --foreground: oklch(0.965 0 0);
-  --card: oklch(0.285 0 0);
-  --card-foreground: oklch(0.965 0 0);
-  --popover: oklch(0.305 0 0);
-  --popover-foreground: oklch(0.965 0 0);
-  --primary: oklch(0.54 0.142 248.516);
+  /* Apple Pro Dark — Pure #000000 Stage, #161617 Titanium Bento, #2997FF Apple Blue */
+  --background: oklch(0.06 0 0);
+  --foreground: oklch(0.968 0.002 260);
+  --card: oklch(0.198 0.002 260);
+  --card-foreground: oklch(0.968 0.002 260);
+  --popover: oklch(0.228 0.003 265);
+  --popover-foreground: oklch(0.968 0.002 260);
+  --primary: oklch(0.67 0.185 252);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.335 0 0);
-  --secondary-foreground: oklch(0.9 0.05 250);
-  --muted: oklch(0.305 0 0);
-  --muted-foreground: oklch(0.78 0 0);
-  --accent: color-mix(in oklch, var(--primary) 20%, var(--background));
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.985 0 0);
-  --success: oklch(0.696 0.17 162.48);
-  --success-foreground: oklch(0.145 0 0);
-  --warning: oklch(0.769 0.188 70.08);
-  --warning-foreground: oklch(0.145 0 0);
-  --info: oklch(0.613 0.14 239.919);
-  --info-foreground: oklch(0.145 0 0);
-  --neutral: oklch(0.76 0 0);
-  --neutral-foreground: oklch(0.155 0 0);
+  --secondary: oklch(0.258 0.003 265);
+  --secondary-foreground: oklch(0.968 0.002 260);
+  --muted: oklch(0.255 0.003 265);
+  --muted-foreground: oklch(0.635 0.006 265);
+  --accent: oklch(1 0 0 / 9%);
+  --accent-foreground: oklch(0.975 0.002 260);
+  --destructive: oklch(0.66 0.22 26);
+  --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.72 0.19 148);
+  --success-foreground: oklch(0.12 0 0);
+  --warning: oklch(0.78 0.16 74);
+  --warning-foreground: oklch(0.12 0 0);
+  --info: oklch(0.67 0.185 252);
+  --info-foreground: oklch(1 0 0);
+  --neutral: oklch(0.7 0.006 265);
+  --neutral-foreground: oklch(0.12 0 0);
   --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 17%);
-  --ring: oklch(0.554 0.148 250.726);
-  --chart-1: oklch(0.76 0.14 250);
-  --chart-2: oklch(0.76 0.13 200);
-  --chart-3: oklch(0.76 0.13 285);
-  --chart-4: oklch(0.75 0.16 325);
-  --chart-5: oklch(0.76 0.14 155);
-  --sidebar: oklch(0.225 0 0);
-  --sidebar-foreground: oklch(0.95 0 0);
-  --sidebar-primary: oklch(0.588 0.123 246.488);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.67 0.185 252);
+  --chart-1: oklch(0.67 0.185 252);
+  --chart-2: oklch(0.72 0.18 148);
+  --chart-3: oklch(0.78 0.16 74);
+  --chart-4: oklch(0.72 0.18 302);
+  --chart-5: oklch(0.72 0.15 218);
+  --overview-accent-1: oklch(0.67 0.185 252);
+  --overview-accent-2: oklch(0.72 0.18 148);
+  --overview-accent-3: oklch(0.74 0.15 232);
+  --sidebar: oklch(0.155 0.002 260);
+  --sidebar-foreground: oklch(0.86 0.004 260);
+  --sidebar-primary: oklch(0.67 0.185 252);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: color-mix(in oklch, var(--primary) 20%, var(--background));
-  --sidebar-accent-foreground: oklch(0.9 0.05 250);
-  --sidebar-border: oklch(1 0 0 / 11%);
-  --sidebar-ring: oklch(0.7 0.17 250);
-  --skeleton-base: oklch(0.335 0 0);
-  --skeleton-highlight: oklch(0.44 0 0);
-  --table-row: var(--background);
-  --table-header: color-mix(in oklch, var(--foreground) 6%, var(--background));
-  --table-header-hover: color-mix(
-    in oklch,
-    var(--foreground) 9%,
-    var(--background)
-  );
-  --table-disabled: color-mix(
-    in oklch,
-    var(--foreground) 7%,
-    var(--background)
-  );
+  --sidebar-accent: oklch(0.67 0.185 252 / 16%);
+  --sidebar-accent-foreground: oklch(0.74 0.16 250);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.67 0.185 252);
+  --skeleton-base: oklch(0.24 0.003 265);
+  --skeleton-highlight: oklch(0.3 0.004 265);
+  --table-row: var(--card);
+  --table-header: oklch(0.18 0.002 260);
+  --table-header-hover: oklch(0.23 0.003 265);
+  --table-disabled: color-mix(in oklch, var(--foreground) 4.5%, var(--card));
   --table-disabled-hover: color-mix(
     in oklch,
-    var(--foreground) 9.5%,
-    var(--background)
+    var(--foreground) 7%,
+    var(--card)
   );
   --table-disabled-border: color-mix(
     in oklch,
-    var(--foreground) 24%,
-    var(--background)
+    var(--foreground) 18%,
+    var(--card)
   );
 }

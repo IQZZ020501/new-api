@@ -21,7 +21,6 @@ import { Gauge, HeartPulse, Timer } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { IconBadge, type IconBadgeTone } from '@/components/ui/icon-badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getPerfMetricsSummary } from '@/features/performance-metrics/api'
 import {
@@ -92,40 +91,38 @@ export function PerformanceHealthPanel() {
   const hasData = models.length > 0
 
   return (
-    <section className='bg-card h-full overflow-hidden rounded-2xl border shadow-xs'>
-      <div className='flex items-center gap-2 border-b px-4 py-3 sm:px-5'>
-        <IconBadge tone='success' size='sm'>
-          <HeartPulse />
-        </IconBadge>
-        <h3 className='text-sm font-semibold'>{t('Performance health')}</h3>
-        <span className='text-muted-foreground ml-auto text-xs'>
+    <section className='border-border/60 bg-card h-full overflow-hidden rounded-xl border dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]'>
+      <div className='border-border/50 flex items-center gap-2 border-b px-4 py-3 sm:px-5'>
+        <HeartPulse
+          className='text-muted-foreground size-3.5 shrink-0'
+          aria-hidden='true'
+        />
+        <h3 className='text-[13px] font-medium'>{t('Performance health')}</h3>
+        <span className='text-muted-foreground/75 ml-auto text-xs'>
           {t('Performance metrics for the last 24 hours')}
         </span>
       </div>
 
       <div className='space-y-3 p-4 sm:p-5'>
-        <div className='grid grid-cols-3 gap-2'>
+        <div className='divide-border/50 border-border/50 grid grid-cols-3 divide-x overflow-hidden rounded-lg border'>
           <MetricCell
             icon={HeartPulse}
             label={t('Success rate')}
             value={formatUptimePct(summary.successRate)}
             loading={loading}
             valueClassName={getSuccessRateTextClass(summary.successRate)}
-            tone='success'
           />
           <MetricCell
             icon={Timer}
             label={t('Average latency')}
             value={formatLatency(summary.avgLatencyMs)}
             loading={loading}
-            tone='warning'
           />
           <MetricCell
             icon={Gauge}
             label={t('Throughput')}
             value={formatThroughput(summary.avgTps)}
             loading={loading}
-            tone='info'
           />
         </div>
 
@@ -184,15 +181,12 @@ function MetricCell(props: {
   value: string
   loading: boolean
   valueClassName?: string
-  tone: IconBadgeTone
 }) {
   const Icon = props.icon
   return (
-    <div className='bg-muted/40 rounded-xl px-3 py-2.5'>
+    <div className='bg-muted/20 px-3.5 py-2.5'>
       <div className='text-muted-foreground flex items-center gap-1.5 text-[11px] font-medium'>
-        <IconBadge tone={props.tone} size='xs'>
-          <Icon />
-        </IconBadge>
+        <Icon className='size-3 shrink-0 opacity-75' aria-hidden='true' />
         <span className='truncate'>{props.label}</span>
       </div>
       {props.loading ? (
@@ -200,7 +194,7 @@ function MetricCell(props: {
       ) : (
         <div
           className={cn(
-            'mt-1.5 font-mono text-sm font-semibold tabular-nums',
+            'mt-1 font-mono text-sm font-medium tabular-nums',
             props.valueClassName
           )}
         >

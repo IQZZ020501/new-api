@@ -387,7 +387,7 @@ export function usePricingColumns(
           />
         )
       },
-      size: 130,
+      size: 190,
       enableSorting: false,
     },
 

@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Table as TanstackTable } from '@tanstack/react-table'
-import { Database } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Copy, Database, KeyRound, Link2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatQuota } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -274,7 +275,34 @@ export function ApiKeysTable() {
     placeholderData: (previousData) => previousData,
   })
 
-  const apiKeys = data?.items || []
+  const apiKeys = useMemo(() => data?.items ?? [], [data?.items])
+  const { copyToClipboard } = useCopyToClipboard({ notify: false })
+  const baseUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/v1` : '/v1'
+
+  const vaultSummary = useMemo(() => {
+    let enabled = 0
+    let disabled = 0
+    let usedQuota = 0
+    for (const item of apiKeys) {
+      if (item.status === API_KEY_STATUS.ENABLED) {
+        enabled += 1
+      } else {
+        disabled += 1
+      }
+      usedQuota += Number(item.used_quota) || 0
+    }
+    return { enabled, disabled, usedQuota }
+  }, [apiKeys])
+
+  const handleCopyBaseUrl = async () => {
+    const copied = await copyToClipboard(baseUrl)
+    if (copied) {
+      toast.success(t('Copied to clipboard'))
+    } else {
+      toast.error(t('Failed to copy to clipboard'))
+    }
+  }
 
   const { table } = useDataTable({
     data: apiKeys,
@@ -294,42 +322,112 @@ export function ApiKeysTable() {
   })
 
   return (
-    <DataTablePage
-      table={table}
-      columns={columns}
-      isLoading={isLoading}
-      isFetching={isFetching}
-      emptyTitle={t('No API Keys Found')}
-      emptyDescription={t(
-        'No API keys available. Create your first API key to get started.'
-      )}
-      skeletonKeyPrefix='api-keys-skeleton'
-      applyHeaderSize
-      toolbarProps={{
-        searchPlaceholder: t('Filter by name...'),
-        additionalSearch: (
-          <Input
-            placeholder={t('Filter by API key...')}
-            aria-label={t('Filter by API key...')}
-            value={tokenFilterInput}
-            onChange={(e) => setTokenFilterInput(e.target.value)}
-            className='w-full sm:w-50 lg:w-60'
+    <div className='flex h-full min-h-0 flex-col gap-4'>
+      {/* Floating Apple Properties & Base URL Pill Bar */}
+      <div className='bg-card flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-[20px] px-5 py-3 shadow-[0_2px_16px_rgba(0,0,0,0.035)] dark:ring-1 dark:ring-white/[0.08]'>
+        <div className='flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs'>
+          <div className='flex items-center gap-2'>
+            <KeyRound className='text-primary size-3.5' aria-hidden='true' />
+            <span className='text-muted-foreground'>{t('API Keys')}</span>
+            <span className='text-foreground font-semibold tabular-nums'>
+              {data?.total ?? 0}
+            </span>
+          </div>
+          <div className='bg-border/70 hidden h-3.5 w-px sm:block' />
+          <div className='flex items-center gap-1.5'>
+            <span
+              className='bg-success size-2 rounded-full'
+              aria-hidden='true'
+            />
+            <span className='text-muted-foreground'>{t('Enabled')}</span>
+            <span className='text-foreground font-semibold tabular-nums'>
+              {vaultSummary.enabled}
+            </span>
+          </div>
+          <div className='flex items-center gap-1.5'>
+            <span
+              className='bg-muted-foreground/45 size-2 rounded-full'
+              aria-hidden='true'
+            />
+            <span className='text-muted-foreground'>{t('Disabled')}</span>
+            <span className='text-foreground font-semibold tabular-nums'>
+              {vaultSummary.disabled}
+            </span>
+          </div>
+          <div className='bg-border/70 hidden h-3.5 w-px sm:block' />
+          <div className='flex items-center gap-1.5'>
+            <span className='text-muted-foreground'>{t('Used')}</span>
+            <span className='text-foreground font-semibold tabular-nums'>
+              {formatQuota(vaultSummary.usedQuota)}
+            </span>
+          </div>
+        </div>
+
+        <div className='bg-background/90 flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1 dark:bg-white/[0.05]'>
+          <Link2
+            className='text-muted-foreground size-3 shrink-0'
+            aria-hidden='true'
           />
-        ),
-        filters: [
-          {
-            columnId: 'status',
-            title: t('Status'),
-            options: API_KEY_STATUS_OPTIONS,
-            singleSelect: true,
-          },
-        ],
-      }}
-      mobile={<ApiKeysMobileList table={table} isLoading={isLoading} />}
-      getRowClassName={(row) =>
-        isDisabledApiKeyRow(row.original) ? DISABLED_ROW_DESKTOP : undefined
-      }
-      bulkActions={<DataTableBulkActions table={table} />}
-    />
+          <span className='text-muted-foreground hidden shrink-0 text-[11px] sm:inline'>
+            {t('API Base URL')}
+          </span>
+          <span
+            className='text-foreground max-w-[14rem] truncate font-mono text-[11.5px]'
+            title={baseUrl}
+          >
+            {baseUrl}
+          </span>
+          <button
+            type='button'
+            onClick={() => void handleCopyBaseUrl()}
+            className='text-primary inline-flex shrink-0 items-center gap-1 text-[11px] font-medium hover:underline'
+          >
+            <Copy className='size-3' />
+            <span>{t('Copy')}</span>
+          </button>
+        </div>
+      </div>
+
+      <DataTablePage
+        className='min-h-0 flex-1'
+        table={table}
+        columns={columns}
+        isLoading={isLoading}
+        isFetching={isFetching}
+        emptyTitle={t('No API Keys Found')}
+        emptyDescription={t(
+          'No API keys available. Create your first API key to get started.'
+        )}
+        skeletonKeyPrefix='api-keys-skeleton'
+        applyHeaderSize
+        toolbarProps={{
+          className:
+            'bg-card rounded-[18px] px-4 py-2.5 shadow-[0_2px_14px_rgba(0,0,0,0.035)] dark:ring-1 dark:ring-white/[0.08]',
+          searchPlaceholder: t('Filter by name...'),
+          additionalSearch: (
+            <Input
+              placeholder={t('Filter by API key...')}
+              aria-label={t('Filter by API key...')}
+              value={tokenFilterInput}
+              onChange={(e) => setTokenFilterInput(e.target.value)}
+              className='w-full sm:w-50 lg:w-60'
+            />
+          ),
+          filters: [
+            {
+              columnId: 'status',
+              title: t('Status'),
+              options: API_KEY_STATUS_OPTIONS,
+              singleSelect: true,
+            },
+          ],
+        }}
+        mobile={<ApiKeysMobileList table={table} isLoading={isLoading} />}
+        getRowClassName={(row) =>
+          isDisabledApiKeyRow(row.original) ? DISABLED_ROW_DESKTOP : undefined
+        }
+        bulkActions={<DataTableBulkActions table={table} />}
+      />
+    </div>
   )
 }

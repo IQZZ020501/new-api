@@ -48,6 +48,14 @@ export function modelHealth(row: ChannelStatusRow): ModelHealth {
   }
 }
 
+const healthPriority: Record<ModelHealth, number> = {
+  critical: 0,
+  degraded: 1,
+  healthy: 2,
+  idle: 3,
+  disabled: 4,
+}
+
 export function filterModels(
   models: ChannelStatusRow[],
   search: string,
@@ -70,5 +78,8 @@ export function filterModels(
     counts.all++
     if (filter === 'all' || filter === health) visible.push(row)
   }
+  visible.sort(
+    (a, b) => healthPriority[modelHealth(a)] - healthPriority[modelHealth(b)]
+  )
   return { visible, counts }
 }

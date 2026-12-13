@@ -38,15 +38,23 @@ function StatBadge(props: {
   accent: string
 }) {
   return (
-    <span className='border-border/60 bg-muted/25 inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs shadow-xs'>
-      <span className={cn('h-3.5 w-0.5 rounded-full', props.accent)} />
-      <span className='text-muted-foreground'>{props.label}</span>
-      <span className='text-foreground/85 font-mono font-semibold tabular-nums'>
+    <span className='border-border/60 bg-muted/35 inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs'>
+      <span className={cn('size-1.5 rounded-full', props.accent)} />
+      <span className='text-muted-foreground font-medium'>{props.label}</span>
+      <span className='text-foreground font-mono font-medium tabular-nums'>
         {props.value}
       </span>
     </span>
   )
 }
+
+const TOKEN_DOT_COLORS = [
+  'bg-primary/80',
+  'bg-sky-500/80',
+  'bg-emerald-500/80',
+  'bg-amber-500/80',
+  'bg-violet-500/80',
+] as const
 
 export function LogUsageSummary(props: {
   stats: LogStatistics
@@ -56,8 +64,11 @@ export function LogUsageSummary(props: {
   const { stats } = props
   const idle = stats.total_requests === 0
   let rate = '—'
-  if (idle) rate = '0%'
-  else if (stats.cache_rate != null) rate = `${stats.cache_rate.toFixed(1)}%`
+  if (idle) {
+    rate = '0%'
+  } else if (stats.cache_rate != null) {
+    rate = `${stats.cache_rate.toFixed(1)}%`
+  }
 
   const items = [
     {
@@ -72,6 +83,8 @@ export function LogUsageSummary(props: {
       label: t('Cache rate'),
       value: rate,
       note: idle ? t('No requests yet') : undefined,
+      highlightSuccess:
+        !idle && stats.cache_rate != null && stats.cache_rate > 0,
     },
     { label: t('Tokens'), tokens: stats.total_tokens },
     { label: t('Overall TPS'), value: stats.tps?.toFixed(1) ?? '—' },
@@ -82,42 +95,84 @@ export function LogUsageSummary(props: {
     { label: t('Thinking'), tokens: stats.reasoning_tokens },
   ]
 
+  const primaryItems = items.slice(0, 5)
+  const tokenItems = items.slice(5)
+
   return (
-    <div className='border-border/60 @container/usage order-last w-full min-w-0 border-t pt-2.5'>
-      <dl
-        aria-label={t('Usage summary')}
-        className='grid grid-cols-2 gap-x-3 gap-y-2 text-xs leading-5 @min-[42rem]/usage:grid-cols-5 @min-[72rem]/usage:flex @min-[72rem]/usage:flex-wrap @min-[72rem]/usage:justify-between @min-[72rem]/usage:text-[13px]'
-      >
-        {items.map((item, index) => (
-          <div
-            key={item.label}
-            className={cn(
-              'flex min-w-0 flex-wrap items-baseline gap-x-1.5',
-              index === 5 &&
-                '@min-[72rem]/usage:border-s @min-[72rem]/usage:ps-4'
-            )}
-          >
-            <dt className='text-muted-foreground'>{item.label}</dt>
-            <dd
-              className='text-foreground font-medium tabular-nums'
-              title={
-                item.tokens != null
-                  ? formatNumber(item.tokens, 'en-US')
-                  : undefined
-              }
-            >
-              {item.value ??
-                (item.tokens == null
-                  ? '—'
-                  : formatCompactNumber(item.tokens, 'en-US'))}
-              {item.note && (
-                <span className='text-muted-foreground ms-1 text-xs font-normal'>
-                  {item.note}
-                </span>
-              )}
-            </dd>
-          </div>
-        ))}
+    <div className='bg-background/85 @container/usage order-last mt-2.5 w-full min-w-0 overflow-hidden rounded-2xl dark:bg-white/[0.04]'>
+      <dl aria-label={t('Usage summary')}>
+        <div className='divide-border/50 grid grid-cols-2 divide-x divide-y @min-[38rem]/usage:grid-cols-5 @min-[38rem]/usage:divide-y-0'>
+          {primaryItems.map((item) => {
+            const displayValue =
+              item.value ??
+              (item.tokens == null
+                ? '—'
+                : formatCompactNumber(item.tokens, 'en-US'))
+
+            return (
+              <div
+                key={item.label}
+                className='hover:bg-muted/20 min-w-0 px-4 py-2 transition-colors sm:px-6'
+              >
+                <dt className='text-muted-foreground truncate text-[11px] font-medium'>
+                  {item.label}
+                </dt>
+                <dd
+                  className={cn(
+                    'mt-0.5 truncate font-mono text-sm font-medium tracking-[-0.015em] tabular-nums',
+                    item.highlightSuccess ? 'text-success' : 'text-foreground'
+                  )}
+                  title={
+                    item.tokens != null
+                      ? formatNumber(item.tokens, 'en-US')
+                      : undefined
+                  }
+                >
+                  {displayValue}
+                  {item.note && (
+                    <span className='text-muted-foreground ms-1.5 font-sans text-[11px] font-normal'>
+                      {item.note}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            )
+          })}
+        </div>
+        <div className='border-border/45 flex flex-wrap items-center gap-x-5 gap-y-1 border-t px-4 py-1.5 text-[11px] sm:px-6'>
+          {tokenItems.map((item, idx) => {
+            const displayValue =
+              item.value ??
+              (item.tokens == null
+                ? '—'
+                : formatCompactNumber(item.tokens, 'en-US'))
+            return (
+              <div
+                key={item.label}
+                className='flex min-w-0 items-center gap-1.5'
+              >
+                <span
+                  className={cn(
+                    'size-1.5 shrink-0 rounded-full',
+                    TOKEN_DOT_COLORS[idx] ?? 'bg-muted-foreground'
+                  )}
+                  aria-hidden='true'
+                />
+                <dt className='text-muted-foreground'>{item.label}</dt>
+                <dd
+                  className='text-foreground font-mono font-medium tabular-nums'
+                  title={
+                    item.tokens != null
+                      ? formatNumber(item.tokens, 'en-US')
+                      : undefined
+                  }
+                >
+                  {displayValue}
+                </dd>
+              </div>
+            )
+          })}
+        </div>
       </dl>
     </div>
   )

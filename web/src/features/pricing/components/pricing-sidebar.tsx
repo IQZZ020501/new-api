@@ -100,11 +100,12 @@ function FilterChip(props: {
     <button
       type='button'
       onClick={props.onClick}
+      aria-pressed={props.active}
       className={cn(
-        'group inline-flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-all',
+        'group inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors',
         props.active
-          ? 'border-foreground/30 bg-foreground/5 text-foreground shadow-sm'
-          : 'border-border/70 bg-background text-muted-foreground hover:border-border hover:bg-muted/50 hover:text-foreground'
+          ? 'bg-primary/12 text-primary ring-primary/25 ring-1'
+          : 'bg-background text-muted-foreground hover:bg-muted hover:text-foreground dark:bg-white/[0.06] dark:hover:bg-white/[0.11]'
       )}
       title={props.option.label}
     >
@@ -115,10 +116,8 @@ function FilterChip(props: {
       {(props.option.suffix || props.option.count != null) && (
         <span
           className={cn(
-            'rounded-md px-1.5 py-0.5 text-[12px]',
-            props.active
-              ? 'bg-background text-foreground'
-              : 'bg-muted text-muted-foreground'
+            'font-mono text-[11px] tabular-nums',
+            props.active ? 'text-primary/80' : 'text-muted-foreground/70'
           )}
         >
           {props.option.suffix ?? props.option.count}
@@ -132,10 +131,10 @@ function FilterSection(props: FilterSectionProps) {
   return (
     <Collapsible
       defaultOpen
-      className='border-border/70 border-b pb-3 last:border-b-0'
+      className='border-border/60 border-b pb-4 last:border-b-0'
     >
-      <CollapsibleTrigger className='group flex w-full items-center justify-between py-2.5 text-left'>
-        <span className='text-foreground text-sm font-semibold'>
+      <CollapsibleTrigger className='group flex w-full items-center justify-between py-3 text-left'>
+        <span className='text-foreground text-[13px] font-semibold tracking-[-0.01em]'>
           {props.title}
         </span>
         <ChevronDown className='text-muted-foreground size-4 transition-transform group-data-[panel-open]:rotate-180' />
@@ -246,11 +245,18 @@ export function PricingSidebar(props: PricingSidebarProps) {
   ]
 
   return (
-    <aside className={cn('rounded-xl border p-3', props.className)}>
-      <div className='mb-2.5 flex items-center justify-between gap-2'>
+    <aside
+      className={cn(
+        'bg-card rounded-[24px] p-5 ring-1 ring-black/[0.045] dark:ring-white/[0.08]',
+        props.className
+      )}
+    >
+      <div className='mb-3 flex items-center justify-between gap-2'>
         <div>
-          <h2 className='text-foreground text-sm font-bold'>{t('Filter')}</h2>
-          <p className='text-muted-foreground mt-1 text-xs'>
+          <h2 className='text-foreground text-[15px] font-semibold tracking-[-0.015em]'>
+            {t('Filter')}
+          </h2>
+          <p className='text-muted-foreground mt-0.5 text-xs'>
             {t('Refine models by provider, group, type, and tags.')}
           </p>
         </div>
@@ -260,7 +266,7 @@ export function PricingSidebar(props: PricingSidebarProps) {
           size='sm'
           onClick={props.onClearFilters}
           disabled={!props.hasActiveFilters}
-          className='h-7 gap-1.5 px-2 text-xs'
+          className='text-primary hover:bg-primary/10 h-7.5 gap-1.5 rounded-full px-2.5 text-xs'
         >
           <RotateCcw className='size-3.5' />
           {t('Reset')}
@@ -268,7 +274,7 @@ export function PricingSidebar(props: PricingSidebarProps) {
       </div>
 
       {props.hasActiveFilters && (
-        <Badge variant='secondary' className='mb-3'>
+        <Badge variant='secondary' className='mb-3 rounded-full'>
           {t('Filters active')}
         </Badge>
       )}

@@ -128,32 +128,46 @@ function UsageLogsContent() {
         <SectionPageLayout.Title>
           {t(pageMeta.titleKey)}
         </SectionPageLayout.Title>
+        {showTaskSwitcher && (
+          <SectionPageLayout.HeaderExtra>
+            <Tabs value={activeCategory} onValueChange={handleSectionChange}>
+              <TabsList className='bg-foreground/[0.06] h-9 rounded-full p-1'>
+                {visibleSections.map((section) => (
+                  <TabsTrigger
+                    key={section}
+                    value={section}
+                    className='data-active:bg-card rounded-full px-3.5 text-xs font-medium data-active:shadow-xs'
+                  >
+                    {t(SECTION_META[section].titleKey)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </SectionPageLayout.HeaderExtra>
+        )}
         {canManageScope && (
           <SectionPageLayout.Actions>
             <Tabs value={viewScope} onValueChange={handleViewScopeChange}>
-              <TabsList>
-                <TabsTrigger value='all'>{t('All')}</TabsTrigger>
-                <TabsTrigger value='self'>{t('Only Mine')}</TabsTrigger>
+              <TabsList className='bg-foreground/[0.06] h-8.5 rounded-full p-1'>
+                <TabsTrigger
+                  value='all'
+                  className='data-active:bg-card rounded-full px-3 text-xs data-active:shadow-xs'
+                >
+                  {t('All')}
+                </TabsTrigger>
+                <TabsTrigger
+                  value='self'
+                  className='data-active:bg-card rounded-full px-3 text-xs data-active:shadow-xs'
+                >
+                  {t('Only Mine')}
+                </TabsTrigger>
               </TabsList>
             </Tabs>
           </SectionPageLayout.Actions>
         )}
         <SectionPageLayout.Content>
-          <div className='flex h-full min-h-0 flex-col gap-4'>
-            {showTaskSwitcher && (
-              <Tabs value={activeCategory} onValueChange={handleSectionChange}>
-                <TabsList className='max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto'>
-                  {visibleSections.map((section) => (
-                    <TabsTrigger key={section} value={section}>
-                      {t(SECTION_META[section].titleKey)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            )}
-            <div className='min-h-0 flex-1'>
-              <UsageLogsTable logCategory={activeCategory} />
-            </div>
+          <div className='h-full min-h-0'>
+            <UsageLogsTable logCategory={activeCategory} />
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>
