@@ -91,6 +91,16 @@ router -> controller -> service -> model
 
 新增后台任务时，应明确主节点限制、执行周期、幂等性、关闭方式和多实例行为。
 
+### 渠道定时测试
+
+渠道测试通过 `channel_test` 系统任务执行，复用数据库租约防止多个实例同时运行。`monitor_setting.auto_test_channel_enabled` 控制启用，`auto_test_channel_minutes` 控制轮次间隔；设为 60 时，每轮结束后等待约 60 分钟再启动下一轮，不并发叠加尚未结束的任务。`channel_test_mode=scheduled_all` 检查非手动停用渠道，`passive_recovery` 只检查自动停用渠道。定时任务始终尊重渠道的 `disable_auto_test`。
+
+`monitor_setting.auto_test_all_models` 默认关闭，沿用渠道的默认测试模型。开启后，每轮按渠道当前配置的模型列表逐个测试，去除空项和重复项，不受 `test_model` 限制；空模型列表不发起探测。每个模型复用现有端点选择、模型映射、供应商适配与测试日志流程，请求间沿用 `common.RequestInterval`。一个模型失败仍继续测试后续模型。整条渠道的自动恢复只在其全部模型测试成功后执行；自动禁用仍受原有错误规则、全局开关和渠道自动禁用开关约束，在该渠道整轮结束后处理。
+
+任务进度按模型探测数计算。结果中的 `tested`、`succeeded`、`failed` 仍统计渠道，`models_tested`、`models_succeeded`、`models_failed` 统计模型探测；取消时仅保留已完成探测，不将未完成的整条渠道计为成功。手动“测试所有渠道”仍按每个渠道的默认测试模型执行，不受全模型定时选项影响。
+
+手动与定时测试完成后，按原始模型名更新 `Ability` 的 `test_time`、`test_succeeded`，同步该渠道在所有分组中的模型绑定。定时测试使用包含响应耗时阈值判断的最终结果；任务取消不会覆盖正在测试模型的状态，之前已完成的模型结果保留。测试结果通过主库持久化供多实例读取，较旧的完成时间不能覆盖新结果，重建渠道模型/分组绑定会清除原测试记录。`GET /api/channel-status` 用近 24 小时内每个渠道的最近测试汇总当前模型状态，保持调用者的分组与模型可见范围，排除手动停用渠道；历史性能仍取实际请求。
+
 ## 必须保持的约束
 
 - JSON 编解码调用使用 `common/json.go` 的封装。

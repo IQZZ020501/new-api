@@ -24,7 +24,7 @@ erDiagram
 | `User` | 身份、角色、状态、分组、钱包额度、已用额度和用户设置 | `model/user.go` |
 | `Token` | 模型调用凭证及有效期、额度、模型、分组、IP、指定渠道限制 | `model/token.go` |
 | `Channel` | 上游类型、密钥、模型、分组、优先级、权重、映射和覆盖配置 | `model/channel.go` |
-| `Ability` | `group + model + channel_id` 的可用关系 | `model/ability.go` |
+| `Ability` | `group + model + channel_id` 的可用关系，以及该渠道对该模型最近完成的测试时间与结果 | `model/ability.go`、`model/channel_test_result.go` |
 | `Model`、`Vendor` | 展示和管理模型/供应商元数据 | `model/model_meta.go`、`model/vendor_meta.go` |
 | `SubscriptionPlan`、`UserSubscription` | 订阅规则、周期、额度、用户持有状态和已用额度 | `model/subscription.go` |
 | `Task`、`Midjourney` | 异步生成请求、上游任务 ID、状态、属性和计费上下文 | `model/task.go`、`model/midjourney.go` |

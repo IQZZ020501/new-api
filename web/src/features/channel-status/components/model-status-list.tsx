@@ -159,7 +159,7 @@ export function ModelStatusList({
           )}
         >
           <span>{t('Model')}</span>
-          <span>{t('This hour')}</span>
+          <span>{t('Current status')}</span>
           <span>{t('Last 24 hours')}</span>
           <span className='text-end'>{t('Success rate')}</span>
           <span className='text-end'>{t('Average latency')}</span>
@@ -183,14 +183,6 @@ export function ModelStatusList({
               (rate, index) =>
                 `${times[index].label} · ${rate == null ? labels.idle : formatUptimePct(rate)}`
             )
-            let availability = row.enabled
-              ? t('Channel enabled')
-              : t('Channel disabled')
-            if (row.channels) {
-              availability = t('{{enabled}} of {{total}} channels enabled', {
-                ...row.channels,
-              })
-            }
             const measurements: [string, string][] = [
               [
                 t('Success rate'),
@@ -226,16 +218,22 @@ export function ModelStatusList({
                       </span>
                     )}
                   </div>
-                  <div className='min-w-0'>
-                    <h2 className='font-medium [overflow-wrap:anywhere]'>
-                      {row.model_name}
-                    </h2>
-                    <p className='text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs'>
-                      {availability}
-                    </p>
-                  </div>
+                  <h2 className='min-w-0 font-medium [overflow-wrap:anywhere]'>
+                    {row.model_name}
+                  </h2>
                 </div>
-                <div className='inline-flex items-center gap-2 text-[13px]'>
+                <div
+                  className='inline-flex items-center gap-2 text-[13px]'
+                  title={
+                    row.last_test
+                      ? t('Latest channel test: {{time}}', {
+                          time: new Date(
+                            row.last_test.tested_at * 1000
+                          ).toLocaleString(),
+                        })
+                      : undefined
+                  }
+                >
                   <span
                     className={cn(
                       'size-2 shrink-0 rounded-full',
@@ -243,7 +241,7 @@ export function ModelStatusList({
                     )}
                     aria-hidden
                   />
-                  <span className='sr-only'>{t('This hour')}</span>
+                  <span className='sr-only'>{t('Current status')}</span>
                   <span
                     className={cn(health === 'idle' && 'text-muted-foreground')}
                   >
@@ -296,6 +294,9 @@ export function ModelStatusList({
         </ul>
       </div>
       <p className='text-muted-foreground text-xs leading-relaxed'>
+        {t(
+          'Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Historical metrics use actual requests.'
+        )}{' '}
         {t(
           'Hourly success rates are healthy at 90% or above, degraded from 70% to below 90%, and unhealthy below 70%. Gray indicates no samples.'
         )}

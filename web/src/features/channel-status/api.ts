@@ -24,6 +24,7 @@ export type ChannelStatusRow = {
   icon?: string
   enabled: boolean
   channels?: { enabled: number; total: number }
+  last_test?: { tested_at: number; success_rate: number }
   my_cache_rate?: number
   my_cache_no_requests?: boolean
   metrics?: Pick<

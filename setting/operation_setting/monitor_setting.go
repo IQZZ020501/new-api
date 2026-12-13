@@ -10,6 +10,7 @@ import (
 type MonitorSetting struct {
 	AutoTestChannelEnabled bool    `json:"auto_test_channel_enabled"`
 	AutoTestChannelMinutes float64 `json:"auto_test_channel_minutes"`
+	AutoTestAllModels      bool    `json:"auto_test_all_models"`
 	ChannelTestMode        string  `json:"channel_test_mode"`
 }
 

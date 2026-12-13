@@ -28,7 +28,11 @@ export type ModelHealth =
   | 'disabled'
 
 export function modelHealth(row: ChannelStatusRow): ModelHealth {
+  if (row.last_test?.success_rate === 0) return 'critical'
   if (!row.enabled) return 'disabled'
+  if (row.last_test) {
+    return row.last_test.success_rate === 100 ? 'healthy' : 'degraded'
+  }
   const rate = row.metrics?.hourly_success_rates.at(-1)
   if (rate == null) return 'idle'
   switch (getSuccessRateLevel(rate)) {

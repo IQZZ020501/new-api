@@ -59,7 +59,9 @@ export function ChannelStatus() {
                 )}
               </div>
               <p className='text-muted-foreground mt-2 text-sm'>
-                {t('Based on actual requests. Updates every minute.')}
+                {t(
+                  'Based on channel tests and actual requests. Updates every minute.'
+                )}
               </p>
             </div>
             <div className='flex items-center gap-3'>

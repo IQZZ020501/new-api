@@ -79,9 +79,28 @@ func resolveChannelTestUserID(c *gin.Context) (int, error) {
 	return rootUser.Id, nil
 }
 
+func resolveChannelTestModel(channel *model.Channel, testModel string) string {
+	if testModel = strings.TrimSpace(testModel); testModel != "" {
+		return testModel
+	}
+	if channel.TestModel != nil && *channel.TestModel != "" {
+		return strings.TrimSpace(*channel.TestModel)
+	}
+	models := channel.GetModels()
+	if len(models) > 0 {
+		if testModel = strings.TrimSpace(models[0]); testModel != "" {
+			return testModel
+		}
+	}
+	return "gpt-4o-mini"
+}
+
 func testChannel(ctx context.Context, channel *model.Channel, testUserID int, testModel string, endpointType string, isStream bool) testResult {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return testResult{localErr: err}
 	}
 	tik := time.Now()
 	var unsupportedTestChannelTypes = []int{
@@ -102,20 +121,7 @@ func testChannel(ctx context.Context, channel *model.Channel, testUserID int, te
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 
-	testModel = strings.TrimSpace(testModel)
-	if testModel == "" {
-		if channel.TestModel != nil && *channel.TestModel != "" {
-			testModel = strings.TrimSpace(*channel.TestModel)
-		} else {
-			models := channel.GetModels()
-			if len(models) > 0 {
-				testModel = strings.TrimSpace(models[0])
-			}
-			if testModel == "" {
-				testModel = "gpt-4o-mini"
-			}
-		}
-	}
+	testModel = resolveChannelTestModel(channel, testModel)
 
 	endpointType = normalizeChannelTestEndpoint(channel, testModel, endpointType)
 
@@ -850,7 +856,7 @@ func TestChannel(c *gin.Context) {
 	//		go func() { _ = channel.SaveChannelInfo() }()
 	//	}
 	//}()
-	testModel := c.Query("model")
+	testModel := resolveChannelTestModel(channel, c.Query("model"))
 	endpointType := c.Query("endpoint_type")
 	isStream, _ := strconv.ParseBool(c.Query("stream"))
 	testUserID, err := resolveChannelTestUserID(c)
@@ -864,6 +870,11 @@ func TestChannel(c *gin.Context) {
 		requestCtx = c.Request.Context()
 	}
 	result := testChannel(requestCtx, channel, testUserID, testModel, endpointType, isStream)
+	if requestCtx.Err() == nil {
+		if err := model.RecordChannelModelTest(channel.Id, testModel, result.localErr == nil && result.newAPIError == nil, common.GetTimestamp()); err != nil {
+			common.SysError(fmt.Sprintf("failed to record channel test result: channel_id=%d model=%s error=%v", channel.Id, testModel, err))
+		}
+	}
 	if result.localErr != nil {
 		resp := gin.H{
 			"success": false,
@@ -899,85 +910,105 @@ func TestChannel(c *gin.Context) {
 // channelTestSummary records the outcome of one channel test cycle so the
 // system task can persist a per-run result for history.
 type channelTestSummary struct {
-	Tested    int `json:"tested"`
-	Succeeded int `json:"succeeded"`
-	Failed    int `json:"failed"`
-	Disabled  int `json:"disabled"`
-	Enabled   int `json:"enabled"`
+	Tested          int `json:"tested"`
+	Succeeded       int `json:"succeeded"`
+	Failed          int `json:"failed"`
+	Disabled        int `json:"disabled"`
+	Enabled         int `json:"enabled"`
+	ModelsTested    int `json:"models_tested"`
+	ModelsSucceeded int `json:"models_succeeded"`
+	ModelsFailed    int `json:"models_failed"`
 }
 
 // performChannelTests runs the channel test loop synchronously, honoring ctx
-// cancellation so a system-task runner that loses its lease stops promptly. When
-// report is non-nil it is called after each channel with (processed, total) so
-// the system task can surface progress.
-func performChannelTests(ctx context.Context, channels []*model.Channel, testUserID int, allowDisable bool, report func(processed, total int)) channelTestSummary {
+// cancellation so a system-task runner that loses its lease stops promptly.
+// Progress counts model probes; channel outcomes and recovery are decided only
+// after every selected model in that channel has been tested.
+func performChannelTests(ctx context.Context, channels []*model.Channel, testUserID int, allowDisable, testAllModels bool, report func(processed, total int)) channelTestSummary {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	summary := channelTestSummary{}
 	var disableThreshold = int64(common.ChannelDisableThreshold * 1000)
 	if disableThreshold == 0 {
 		disableThreshold = 10000000 // a impossible value
 	}
 
-	total := len(channels)
+	modelsByChannel := make([][]string, len(channels))
+	total := 0
 	for index, channel := range channels {
-		if ctx != nil && ctx.Err() != nil {
-			break
-		}
-		if report != nil {
-			report(index, total) // channels completed before this one
-		}
 		if channel.Status == common.ChannelStatusManuallyDisabled {
 			continue
 		}
+		if testAllModels {
+			seen := make(map[string]bool)
+			for _, modelName := range channel.GetModels() {
+				modelName = strings.TrimSpace(modelName)
+				if modelName == "" || seen[modelName] {
+					continue
+				}
+				seen[modelName] = true
+				modelsByChannel[index] = append(modelsByChannel[index], modelName)
+			}
+		} else {
+			modelsByChannel[index] = []string{""} // use the channel's default test model
+		}
+		total += len(modelsByChannel[index])
+	}
+	if report != nil && ctx.Err() == nil {
+		report(0, total)
+	}
+
+	for index, channel := range channels {
+		if ctx.Err() != nil {
+			return summary
+		}
+		if len(modelsByChannel[index]) == 0 {
+			continue
+		}
 		isChannelEnabled := channel.Status == common.ChannelStatusEnabled
-		tik := time.Now()
-		result := testChannel(ctx, channel, testUserID, "", "", shouldUseStreamForAutomaticChannelTest(channel))
-		tok := time.Now()
-		milliseconds := tok.Sub(tik).Milliseconds()
-		if ctx != nil && ctx.Err() != nil {
-			break
-		}
-
-		summary.Tested++
-
-		shouldBanChannel := false
-		newAPIError := result.newAPIError
-		// request error disables the channel
-		if newAPIError != nil {
-			shouldBanChannel = service.ShouldDisableChannel(result.newAPIError)
-		}
-
-		// 当错误检查通过，才检查响应时间
-		if common.AutomaticDisableChannelEnabled && !shouldBanChannel {
-			if milliseconds > disableThreshold {
+		allSucceeded := true
+		var lastResult, disableResult testResult
+		var disableError *types.NewAPIError
+		for _, modelName := range modelsByChannel[index] {
+			if ctx.Err() != nil {
+				return summary
+			}
+			tik := time.Now()
+			testModel := resolveChannelTestModel(channel, modelName)
+			result := testChannel(ctx, channel, testUserID, testModel, "", shouldUseStreamForAutomaticChannelTest(channel))
+			milliseconds := time.Since(tik).Milliseconds()
+			if ctx.Err() != nil {
+				return summary
+			}
+			lastResult = result
+			newAPIError := result.newAPIError
+			shouldBanChannel := service.ShouldDisableChannel(newAPIError)
+			if common.AutomaticDisableChannelEnabled && !shouldBanChannel && milliseconds > disableThreshold {
 				err := fmt.Errorf("响应时间 %.2fs 超过阈值 %.2fs", float64(milliseconds)/1000.0, float64(disableThreshold)/1000.0)
 				newAPIError = types.NewOpenAIError(err, types.ErrorCodeChannelResponseTimeExceeded, http.StatusRequestTimeout)
 				shouldBanChannel = true
 			}
-		}
+			if shouldBanChannel && disableError == nil && result.context != nil {
+				disableResult, disableError = result, newAPIError
+			}
 
-		if newAPIError == nil {
-			summary.Succeeded++
-		} else {
-			summary.Failed++
-		}
-
-		// disable channel
-		if allowDisable && isChannelEnabled && shouldBanChannel && channel.GetAutoBan() {
-			processChannelError(result.context, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError)
-			summary.Disabled++
-		}
-
-		// enable channel
-		if result.localErr == nil && !isChannelEnabled && service.ShouldEnableChannel(newAPIError, channel.Status) {
-			service.EnableChannel(channel.Id, common.GetContextKeyString(result.context, constant.ContextKeyChannelKey), channel.Name)
-			summary.Enabled++
-		}
-
-		channel.UpdateResponseTime(milliseconds)
-		if common.RequestInterval > 0 {
-			if ctx == nil {
-				time.Sleep(common.RequestInterval)
+			succeeded := result.localErr == nil && newAPIError == nil
+			if err := model.RecordChannelModelTest(channel.Id, testModel, succeeded, common.GetTimestamp()); err != nil {
+				common.SysError(fmt.Sprintf("failed to record channel test result: channel_id=%d model=%s error=%v", channel.Id, testModel, err))
+			}
+			summary.ModelsTested++
+			if succeeded {
+				summary.ModelsSucceeded++
 			} else {
+				allSucceeded = false
+				summary.ModelsFailed++
+			}
+			channel.UpdateResponseTime(milliseconds)
+			if report != nil {
+				report(summary.ModelsTested, total)
+			}
+			if common.RequestInterval > 0 && summary.ModelsTested < total {
 				select {
 				case <-ctx.Done():
 					return summary
@@ -985,9 +1016,28 @@ func performChannelTests(ctx context.Context, channels []*model.Channel, testUse
 				}
 			}
 		}
-	}
-	if report != nil && (ctx == nil || ctx.Err() == nil) {
-		report(total, total) // mark complete only when the full set was tested
+
+		if ctx.Err() != nil {
+			return summary
+		}
+		summary.Tested++
+		if allSucceeded {
+			summary.Succeeded++
+		} else {
+			summary.Failed++
+		}
+
+		// disable channel
+		if allowDisable && isChannelEnabled && disableError != nil && channel.GetAutoBan() {
+			processChannelError(disableResult.context, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(disableResult.context, constant.ContextKeyChannelKey), channel.GetAutoBan()), disableError)
+			summary.Disabled++
+		}
+
+		// enable channel
+		if allSucceeded && lastResult.context != nil && !isChannelEnabled && service.ShouldEnableChannel(nil, channel.Status) {
+			service.EnableChannel(channel.Id, common.GetContextKeyString(lastResult.context, constant.ContextKeyChannelKey), channel.Name)
+			summary.Enabled++
+		}
 	}
 	return summary
 }
@@ -1010,12 +1060,13 @@ func runChannelTestTask(ctx context.Context, mode string, manual bool, notify bo
 	if err != nil {
 		return channelTestSummary{}, err
 	}
+	monitor := operation_setting.GetMonitorSetting()
 	if strings.TrimSpace(mode) == "" {
-		mode = operation_setting.GetMonitorSetting().ChannelTestMode
+		mode = monitor.ChannelTestMode
 	}
 	selected := selectChannelsForAutomaticTest(channels, mode, !manual)
 	allowDisable := mode != operation_setting.ChannelTestModePassiveRecovery
-	summary := performChannelTests(ctx, selected, testUserID, allowDisable, report)
+	summary := performChannelTests(ctx, selected, testUserID, allowDisable, !manual && monitor.AutoTestAllModels, report)
 	if notify && (ctx == nil || ctx.Err() == nil) {
 		service.NotifyRootUser(dto.NotifyTypeChannelTest, "通道测试完成", "所有通道测试已完成")
 	}

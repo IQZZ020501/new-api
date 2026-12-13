@@ -58,6 +58,38 @@ function renderModels(models: ChannelStatusRow[]) {
 }
 
 describe('Channel status', () => {
+  test('uses the latest channel tests for current health and keeps request history', () => {
+    const tested = {
+      ...active,
+      last_test: { tested_at: 1800000000, success_rate: 100 },
+    }
+    const failed = {
+      ...idle,
+      last_test: { tested_at: 1800000000, success_rate: 0 },
+    }
+    assert.equal(modelHealth(tested), 'healthy')
+    assert.equal(modelHealth(failed), 'critical')
+    assert.equal(modelHealth({ ...failed, enabled: false }), 'critical')
+    assert.equal(modelHealth({ ...tested, enabled: false }), 'disabled')
+    for (const rate of [12.5, 50, 99]) {
+      assert.equal(
+        modelHealth({
+          ...tested,
+          last_test: { ...tested.last_test, success_rate: rate },
+        }),
+        'degraded'
+      )
+    }
+    const filtered = filterModels([tested, failed], '', 'healthy')
+    assert.deepEqual(filtered.visible, [tested])
+    assert.equal(filtered.counts.healthy, 1)
+    assert.equal(filtered.counts.critical, 1)
+    const html = renderModels([tested])
+    assert.match(html, /Current status<\/span><span[^>]*>Healthy/)
+    assert.match(html, /Latest channel test/)
+    assert.match(html, /· 0\.00%/)
+    assert.match(html, /98\.00%/)
+  })
   test('grades the current hour and distinguishes a complete failure from no samples', () => {
     assert.equal(modelHealth(active), 'critical')
     assert.equal(modelHealth(idle), 'idle')
@@ -93,9 +125,22 @@ describe('Channel status', () => {
     assert.equal(counts.idle, 0)
     assert.deepEqual(filterModels([active, idle], 'missing', 'all').visible, [])
   })
-  test('shows hourly failures separately from the aggregate and displays channel counts when present', () => {
+  test('shows model names without channel counts or availability subtitles', () => {
+    const html = renderModels([
+      active,
+      idle,
+      { ...disabled, channels: undefined },
+    ])
+    assert.match(html, /Alpha/)
+    assert.match(html, /Beta/)
+    assert.match(html, /Alpha 2/)
+    assert.doesNotMatch(
+      html,
+      /channels enabled|Channel enabled|Channel disabled/i
+    )
+  })
+  test('shows hourly failures separately from aggregate performance', () => {
     const html = renderModels([active])
-    assert.match(html, /1 of 2 channels enabled/)
     assert.match(html, /98.00%/)
     assert.match(html, /· 0.00%/)
     assert.match(html, /360ms/)
@@ -112,9 +157,8 @@ describe('Channel status', () => {
   test('shows enabled models without traffic and a distinct state for an empty catalog', () => {
     const html = renderModels([idle])
     assert.match(html, /Beta/)
-    assert.match(html, /Channel enabled/)
     assert.match(html, /No samples/)
-    assert.doesNotMatch(html, /0\.00%|channels enabled|NaN/)
+    assert.doesNotMatch(html, /0\.00%|NaN/)
     assert.match(renderModels([]), /No models available/)
   })
 })
