@@ -67,6 +67,7 @@ export function ModelStatusList({
     idle: t('No samples'),
     disabled: t('Disabled'),
   }
+  const channelTestLabel = t('Channel test')
   const filters = Object.keys(labels) as (keyof typeof labels)[]
   const times = useMemo(() => {
     const hour = Math.floor(snapshot.updated_at / 3600)
@@ -177,25 +178,45 @@ export function ModelStatusList({
           {visible.map((row) => {
             const health = modelHealth(row)
             const metrics = row.metrics
-            const history = metrics?.hourly_success_rates ?? emptyHours
+            const testMetrics = row.test_metrics
+            const requestHistory = metrics?.hourly_success_rates ?? emptyHours
+            const testHistory = testMetrics?.hourly_success_rates ?? emptyHours
             const indicator = labels[health]
-            const hourLabels = history.map(
-              (rate, index) =>
-                `${times[index].label} · ${rate == null ? labels.idle : formatUptimePct(rate)}`
-            )
+            const hourEntries = emptyHours.map((_, index) => {
+              const requestRate = requestHistory[index]
+              if (requestRate != null) {
+                return {
+                  rate: requestRate,
+                  label: `${times[index].label} · ${formatUptimePct(requestRate)}`,
+                }
+              }
+              const testRate = testHistory[index]
+              if (testRate != null) {
+                return {
+                  rate: testRate,
+                  label: `${times[index].label} · ${formatUptimePct(testRate)} (${channelTestLabel})`,
+                }
+              }
+              return {
+                rate: null,
+                label: `${times[index].label} · ${labels.idle}`,
+              }
+            })
+            let successRate = '—'
+            let avgLatency = '—'
+            let throughput = '—'
+            if (metrics) {
+              successRate = formatUptimePct(metrics.success_rate)
+              avgLatency = formatLatency(metrics.avg_latency_ms)
+              throughput = formatThroughput(metrics.avg_tps)
+            } else if (testMetrics) {
+              successRate = formatUptimePct(testMetrics.success_rate)
+              avgLatency = formatLatency(testMetrics.avg_latency_ms)
+            }
             const measurements: [string, string][] = [
-              [
-                t('Success rate'),
-                metrics ? formatUptimePct(metrics.success_rate) : '—',
-              ],
-              [
-                t('Average latency'),
-                metrics ? formatLatency(metrics.avg_latency_ms) : '—',
-              ],
-              [
-                t('Throughput'),
-                metrics ? formatThroughput(metrics.avg_tps) : '—',
-              ],
+              [t('Success rate'), successRate],
+              [t('Average latency'), avgLatency],
+              [t('Throughput'), throughput],
             ]
             return (
               <li
@@ -255,17 +276,21 @@ export function ModelStatusList({
                   <div
                     className='flex h-5 items-stretch gap-[3px]'
                     role='img'
-                    aria-label={metrics ? hourLabels.join(', ') : labels.idle}
+                    aria-label={
+                      metrics || testMetrics
+                        ? hourEntries.map((entry) => entry.label).join(', ')
+                        : labels.idle
+                    }
                   >
-                    {history.map((rate, index) => (
+                    {hourEntries.map((entry, index) => (
                       <span
                         key={times[index].timestamp}
-                        title={hourLabels[index]}
+                        title={entry.label}
                         className={cn(
                           'min-w-0 flex-1 rounded-[2px]',
-                          rate == null
+                          entry.rate == null
                             ? 'bg-muted-foreground/15'
-                            : getSuccessRateDotClass(rate)
+                            : getSuccessRateDotClass(entry.rate)
                         )}
                       />
                     ))}
@@ -295,7 +320,7 @@ export function ModelStatusList({
       </div>
       <p className='text-muted-foreground text-xs leading-relaxed'>
         {t(
-          'Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Historical metrics use actual requests.'
+          'Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.'
         )}{' '}
         {t(
           'Hourly success rates are healthy at 90% or above, degraded from 70% to below 90%, and unhealthy below 70%. Gray indicates no samples.'

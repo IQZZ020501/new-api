@@ -25,6 +25,11 @@ export type ChannelStatusRow = {
   enabled: boolean
   channels?: { enabled: number; total: number }
   last_test?: { tested_at: number; success_rate: number }
+  test_metrics?: {
+    hourly_success_rates: (number | null)[]
+    success_rate: number
+    avg_latency_ms: number
+  }
   my_cache_rate?: number
   my_cache_no_requests?: boolean
   metrics?: Pick<

@@ -98,6 +98,7 @@ describe('Channel status', () => {
     assert.ok(metrics)
     for (const [latest, expected] of [
       [null, 'idle'],
+      [0, 'critical'],
       [69, 'critical'],
       [70, 'degraded'],
       [90, 'healthy'],
@@ -145,6 +146,84 @@ describe('Channel status', () => {
     assert.match(html, /· 0.00%/)
     assert.match(html, /360ms/)
     assert.match(html, /61.0 t\/s/)
+    assert.match(html, /rounded-\[2px\] bg-red-500/)
+    assert.equal(
+      (html.match(/rounded-\[2px\] bg-emerald-500/g) ?? []).length,
+      1
+    )
+    assert.equal(
+      (html.match(/rounded-\[2px\] bg-muted-foreground\/15/g) ?? []).length,
+      22
+    )
+  })
+  test('falls back to hourly channel test results for empty hours and test-only summaries', () => {
+    const testOnlyPass: ChannelStatusRow = {
+      model_name: 'Tested Pass',
+      enabled: true,
+      last_test: { tested_at: 1800000000, success_rate: 100 },
+      test_metrics: {
+        hourly_success_rates: [...Array<null>(22).fill(null), 100, 100],
+        success_rate: 100,
+        avg_latency_ms: 1800,
+      },
+    }
+    const passHtml = renderModels([testOnlyPass])
+    assert.match(passHtml, /Current status<\/span><span[^>]*>Healthy/)
+    assert.equal(
+      (passHtml.match(/rounded-\[2px\] bg-emerald-500/g) ?? []).length,
+      2
+    )
+    assert.equal(
+      (passHtml.match(/rounded-\[2px\] bg-muted-foreground\/15/g) ?? []).length,
+      22
+    )
+    assert.match(passHtml, /100\.00% \(Channel test\)/)
+    assert.match(passHtml, /100\.00%/)
+    assert.match(passHtml, /1\.80s/)
+
+    const testOnlyFail: ChannelStatusRow = {
+      model_name: 'Tested Fail',
+      enabled: true,
+      last_test: { tested_at: 1800000000, success_rate: 0 },
+      test_metrics: {
+        hourly_success_rates: [...Array<null>(23).fill(null), 0],
+        success_rate: 0,
+        avg_latency_ms: 0,
+      },
+    }
+    const failHtml = renderModels([testOnlyFail])
+    assert.match(failHtml, /Current status<\/span><span[^>]*>Unhealthy/)
+    assert.equal(
+      (failHtml.match(/rounded-\[2px\] bg-red-500/g) ?? []).length,
+      1
+    )
+    assert.doesNotMatch(failHtml, /rounded-\[2px\] bg-emerald-500/)
+    assert.match(failHtml, /0\.00% \(Channel test\)/)
+
+    // Actual requests take priority over channel tests in the same hour and in summary metrics.
+    const mixed: ChannelStatusRow = {
+      ...active,
+      last_test: { tested_at: 1800000000, success_rate: 100 },
+      test_metrics: {
+        hourly_success_rates: [...Array<null>(21).fill(null), 100, 0, 100],
+        success_rate: 66.67,
+        avg_latency_ms: 2000,
+      },
+    }
+    const mixedHtml = renderModels([mixed])
+    // Slot 21: test 100% (green), Slot 22: real request 100% overrides test 0% (green), Slot 23: real request 0% overrides test 100% (red)
+    assert.equal(
+      (mixedHtml.match(/rounded-\[2px\] bg-emerald-500/g) ?? []).length,
+      2
+    )
+    assert.equal(
+      (mixedHtml.match(/rounded-\[2px\] bg-red-500/g) ?? []).length,
+      1
+    )
+    assert.match(mixedHtml, /98\.00%/)
+    assert.match(mixedHtml, /360ms/)
+    assert.match(mixedHtml, /61\.0 t\/s/)
+    assert.doesNotMatch(mixedHtml, /66\.67%/)
   })
   test('omits personal cache rates and their notes even when the API returns them', () => {
     const html = renderModels([
@@ -158,7 +237,7 @@ describe('Channel status', () => {
     const html = renderModels([idle])
     assert.match(html, /Beta/)
     assert.match(html, /No samples/)
-    assert.doesNotMatch(html, /0\.00%|NaN/)
+    assert.doesNotMatch(html, /\b0\.00%|NaN/)
     assert.match(renderModels([]), /No models available/)
   })
 })

@@ -13,14 +13,15 @@ import (
 )
 
 type channelModelStatus struct {
-	ModelName         string                         `json:"model_name"`
-	Icon              string                         `json:"icon,omitempty"`
-	Enabled           bool                           `json:"enabled"`
-	Channels          *model.ModelChannelCount       `json:"channels,omitempty"`
-	Metrics           *perfmetrics.ModelSummary      `json:"metrics,omitempty"`
-	MyCacheRate       *float64                       `json:"my_cache_rate,omitempty"`
-	MyCacheNoRequests bool                           `json:"my_cache_no_requests,omitempty"`
-	LastTest          *model.ModelChannelTestSummary `json:"last_test,omitempty"`
+	ModelName         string                               `json:"model_name"`
+	Icon              string                               `json:"icon,omitempty"`
+	Enabled           bool                                 `json:"enabled"`
+	Channels          *model.ModelChannelCount             `json:"channels,omitempty"`
+	Metrics           *perfmetrics.ModelSummary            `json:"metrics,omitempty"`
+	TestMetrics       *model.ModelChannelTestHourlySummary `json:"test_metrics,omitempty"`
+	MyCacheRate       *float64                             `json:"my_cache_rate,omitempty"`
+	MyCacheNoRequests bool                                 `json:"my_cache_no_requests,omitempty"`
+	LastTest          *model.ModelChannelTestSummary       `json:"last_test,omitempty"`
 }
 
 func GetChannelStatus(c *gin.Context) {
@@ -41,9 +42,16 @@ func GetChannelStatus(c *gin.Context) {
 	}
 
 	now := time.Now()
+	hourlyStart := perfmetrics.HourlySummaryStart(now)
 	lastTests, err := model.GetModelChannelTestSummaries(groups, now.Add(-24*time.Hour).Unix(), now.Unix())
 	if err != nil {
 		common.SysError("failed to load channel test results: " + err.Error())
+		common.ApiErrorMsg(c, "Failed to load channel status")
+		return
+	}
+	testMetrics, err := model.GetModelChannelTestHourlySummaries(groups, hourlyStart, now.Unix())
+	if err != nil {
+		common.SysError("failed to load channel test history: " + err.Error())
 		common.ApiErrorMsg(c, "Failed to load channel status")
 		return
 	}
@@ -88,11 +96,12 @@ func GetChannelStatus(c *gin.Context) {
 			continue
 		}
 		row := channelModelStatus{
-			ModelName: count.Model,
-			Icon:      icon,
-			Enabled:   count.Enabled > 0,
-			Metrics:   metrics[count.Model],
-			LastTest:  lastTests[count.Model],
+			ModelName:   count.Model,
+			Icon:        icon,
+			Enabled:     count.Enabled > 0,
+			Metrics:     metrics[count.Model],
+			TestMetrics: testMetrics[count.Model],
+			LastTest:    lastTests[count.Model],
 		}
 		if admin {
 			row.Channels = count

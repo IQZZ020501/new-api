@@ -870,8 +870,9 @@ func TestChannel(c *gin.Context) {
 		requestCtx = c.Request.Context()
 	}
 	result := testChannel(requestCtx, channel, testUserID, testModel, endpointType, isStream)
+	milliseconds := time.Since(tik).Milliseconds()
 	if requestCtx.Err() == nil {
-		if err := model.RecordChannelModelTest(channel.Id, testModel, result.localErr == nil && result.newAPIError == nil, common.GetTimestamp()); err != nil {
+		if err := model.RecordChannelModelTest(channel.Id, testModel, result.localErr == nil && result.newAPIError == nil, common.GetTimestamp(), milliseconds); err != nil {
 			common.SysError(fmt.Sprintf("failed to record channel test result: channel_id=%d model=%s error=%v", channel.Id, testModel, err))
 		}
 	}
@@ -887,8 +888,6 @@ func TestChannel(c *gin.Context) {
 		c.JSON(http.StatusOK, resp)
 		return
 	}
-	tok := time.Now()
-	milliseconds := tok.Sub(tik).Milliseconds()
 	go channel.UpdateResponseTime(milliseconds)
 	consumedTime := float64(milliseconds) / 1000.0
 	if result.newAPIError != nil {
@@ -994,7 +993,7 @@ func performChannelTests(ctx context.Context, channels []*model.Channel, testUse
 			}
 
 			succeeded := result.localErr == nil && newAPIError == nil
-			if err := model.RecordChannelModelTest(channel.Id, testModel, succeeded, common.GetTimestamp()); err != nil {
+			if err := model.RecordChannelModelTest(channel.Id, testModel, succeeded, common.GetTimestamp(), milliseconds); err != nil {
 				common.SysError(fmt.Sprintf("failed to record channel test result: channel_id=%d model=%s error=%v", channel.Id, testModel, err))
 			}
 			summary.ModelsTested++
@@ -1067,6 +1066,11 @@ func runChannelTestTask(ctx context.Context, mode string, manual bool, notify bo
 	selected := selectChannelsForAutomaticTest(channels, mode, !manual)
 	allowDisable := mode != operation_setting.ChannelTestModePassiveRecovery
 	summary := performChannelTests(ctx, selected, testUserID, allowDisable, !manual && monitor.AutoTestAllModels, report)
+	if !manual && (ctx == nil || ctx.Err() == nil) {
+		if err := model.DeleteChannelModelTestHistoriesBefore(time.Now().Add(-7 * 24 * time.Hour).Unix()); err != nil {
+			common.SysError("failed to cleanup expired channel test history: " + err.Error())
+		}
+	}
 	if notify && (ctx == nil || ctx.Err() == nil) {
 		service.NotifyRootUser(dto.NotifyTypeChannelTest, "通道测试完成", "所有通道测试已完成")
 	}
