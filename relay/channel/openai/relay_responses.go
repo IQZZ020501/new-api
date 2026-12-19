@@ -15,7 +15,40 @@ import (
 	"github.com/QuantumNous/new-api/service"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
+
+// Read only the provider's top-level tier, never a value inside generated text.
+// Some compatible endpoints omit status even when the operation succeeded.
+func completedServiceTier(data []byte, prefix string) string {
+	tier := relaycommon.NormalizeServiceTier(gjson.GetBytes(data, prefix+"service_tier").Str)
+	if tier == "" {
+		return ""
+	}
+	status := gjson.GetBytes(data, prefix+"status")
+	if status.Exists() && status.Str != "completed" {
+		return ""
+	}
+	if gjson.GetBytes(data, prefix+"error").Type != gjson.Null {
+		return ""
+	}
+	return tier
+}
+
+func observeResponsesStreamTier(info *relaycommon.RelayInfo, eventType, data string) {
+	switch eventType {
+	case "response.completed", "response.done":
+		if gjson.Get(data, "error").Type != gjson.Null {
+			info.UpstreamServiceTier = ""
+			info.StreamStatus.RecordError("upstream responses stream error")
+			return
+		}
+		info.UpstreamServiceTier = completedServiceTier(common.StringToByteSlice(data), "response.")
+	case "error", "response.error", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
+		info.UpstreamServiceTier = ""
+		info.StreamStatus.RecordError(eventType)
+	}
+}
 
 func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Response) (*dto.Usage, *types.NewAPIError) {
 	defer service.CloseResponseBodyGracefully(resp)
@@ -34,6 +67,7 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
 
+	info.UpstreamServiceTier = completedServiceTier(responseBody, "")
 	// 写入新的 response body
 	service.IOCopyBytesGracefully(c, resp, responseBody)
 
@@ -47,6 +81,7 @@ func OaiResponsesHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http
 		if responsesResponse.Usage.InputTokensDetails != nil {
 			usage.PromptTokensDetails.CachedTokens = responsesResponse.Usage.InputTokensDetails.CachedTokens
 			usage.PromptTokensDetails.CacheWriteTokens = responsesResponse.Usage.InputTokensDetails.CacheWriteTokens
+			usage.PromptTokensDetails.CacheWriteTokensDetails = responsesResponse.Usage.InputTokensDetails.CacheWriteTokensDetails
 		}
 	}
 	// Count actual tool invocations from Output (not tool declarations).
@@ -82,6 +117,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	defer service.CloseResponseBodyGracefully(resp)
 
 	var usage = &dto.Usage{}
+	var finalUsage *dto.Usage
 	var responseTextBuilder strings.Builder
 	imageCounter := &relaycommon.ImageGenerationCallCounter{}
 	imageCommitted := false
@@ -95,7 +131,13 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 			sr.Error(err)
 			return
 		}
-		sendResponsesStreamData(c, streamResponse, data)
+		observeResponsesStreamTier(info, streamResponse.Type, data)
+		if reported := terminalResponsesUsage(&streamResponse, data); reported != nil {
+			finalUsage = reported
+		}
+		if c.Request.Context().Err() == nil {
+			sendResponsesStreamData(c, streamResponse, data)
+		}
 		switch streamResponse.Type {
 		case "response.completed", "response.done":
 			if streamResponse.Response != nil {
@@ -113,6 +155,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 					if streamResponse.Response.Usage.InputTokensDetails != nil {
 						usage.PromptTokensDetails.CachedTokens = streamResponse.Response.Usage.InputTokensDetails.CachedTokens
 						usage.PromptTokensDetails.CacheWriteTokens = streamResponse.Response.Usage.InputTokensDetails.CacheWriteTokens
+						usage.PromptTokensDetails.CacheWriteTokensDetails = streamResponse.Response.Usage.InputTokensDetails.CacheWriteTokensDetails
 					}
 				}
 				if !imageCommitted {
@@ -140,8 +183,9 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 				imageCommitted = true
 			}
 		case "response.output_text.delta":
-			// 处理输出文本
-			responseTextBuilder.WriteString(streamResponse.Delta)
+			if c.Request.Context().Err() == nil {
+				responseTextBuilder.WriteString(streamResponse.Delta)
+			}
 		case dto.ResponsesOutputTypeItemDone:
 			if streamResponse.Item != nil {
 				switch streamResponse.Item.Type {
@@ -158,8 +202,17 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 				}
 			}
 		}
-	})
+		if c.Request.Context().Err() != nil && finalUsage != nil {
+			sr.Done()
+		}
+	}, usageDrainOption())
 
+	if c.Request.Context().Err() != nil {
+		return disconnectedResponsesUsage(info, finalUsage), nil
+	}
+	if !info.StreamStatus.IsNormalEnd() || info.StreamStatus.HasErrors() {
+		info.UpstreamServiceTier = ""
+	}
 	if usage.CompletionTokens == 0 {
 		// 计算输出文本的 token 数量
 		tempStr := responseTextBuilder.String()

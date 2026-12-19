@@ -58,41 +58,42 @@ function renderModels(models: ChannelStatusRow[]) {
 }
 
 describe('Channel status', () => {
-  test('uses the latest channel tests for current health and keeps request history', () => {
-    const tested = {
-      ...active,
-      last_test: { tested_at: 1800000000, success_rate: 100 },
-    }
-    const failed = {
+  test('shows all 24 hours in green without inventing measurements when there are no requests', () => {
+    const testOnly: ChannelStatusRow = {
       ...idle,
       last_test: { tested_at: 1800000000, success_rate: 0 },
+      test_metrics: {
+        hourly_success_rates: [...Array<null>(22).fill(null), 100, 0],
+        success_rate: 50,
+        avg_latency_ms: 1800,
+      },
     }
-    assert.equal(modelHealth(tested), 'healthy')
-    assert.equal(modelHealth(failed), 'critical')
-    assert.equal(modelHealth({ ...failed, enabled: false }), 'critical')
-    assert.equal(modelHealth({ ...tested, enabled: false }), 'disabled')
-    for (const rate of [12.5, 50, 99]) {
+    for (const row of [idle, testOnly]) {
+      const html = renderModels([row])
+      assert.equal(modelHealth(row), 'healthy')
+      assert.match(html, /Current status<\/span><span[^>]*>Healthy/)
+      assert.match(html, /All active models operational/)
       assert.equal(
-        modelHealth({
-          ...tested,
-          last_test: { ...tested.last_test, success_rate: rate },
-        }),
-        'degraded'
+        (html.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
+        24
       )
+      assert.match(html, /role="img" aria-label="No samples"/)
+      assert.equal((html.match(/<dd[^>]*>—<\/dd>/g) ?? []).length, 3)
+      assert.doesNotMatch(html, /Latest channel test|\d+\.\d+%|1\.80s/)
     }
-    const filtered = filterModels([tested, failed], '', 'healthy')
-    assert.deepEqual(filtered.visible, [tested])
-    assert.equal(filtered.counts.healthy, 1)
-    assert.equal(filtered.counts.critical, 1)
-    const html = renderModels([tested])
-    assert.match(html, /Current status<\/span><span[^>]*>Healthy/)
-    assert.match(html, /Latest channel test/)
-    assert.match(html, /· 0\.00%/)
-    assert.match(html, /98\.00%/)
+  })
+  test('keeps disabled models gray when there are no requests', () => {
+    const row = { ...idle, enabled: false }
+    assert.equal(modelHealth(row), 'disabled')
+    const html = renderModels([row])
+    assert.match(html, /Current status<\/span><span[^>]*>Disabled/)
+    assert.equal(
+      (html.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? []).length,
+      24
+    )
   })
   test('grades the current hour and distinguishes a complete failure from no samples', () => {
     assert.equal(modelHealth(active), 'critical')
-    assert.equal(modelHealth(idle), 'idle')
     assert.equal(modelHealth(disabled), 'disabled')
     const metrics = active.metrics
     assert.ok(metrics)
@@ -140,68 +141,7 @@ describe('Channel status', () => {
       /channels enabled|Channel enabled|Channel disabled/i
     )
   })
-  test('shows hourly failures separately from aggregate performance', () => {
-    const html = renderModels([active])
-    assert.match(html, /98.00%/)
-    assert.match(html, /· 0.00%/)
-    assert.match(html, /360ms/)
-    assert.match(html, /61.0 t\/s/)
-    assert.match(html, /rounded-\[2px\][^"]*bg-red-500/)
-    assert.equal(
-      (html.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
-      1
-    )
-    assert.equal(
-      (html.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? []).length,
-      22
-    )
-  })
-  test('falls back to hourly channel test results for empty hours and test-only summaries', () => {
-    const testOnlyPass: ChannelStatusRow = {
-      model_name: 'Tested Pass',
-      enabled: true,
-      last_test: { tested_at: 1800000000, success_rate: 100 },
-      test_metrics: {
-        hourly_success_rates: [...Array<null>(22).fill(null), 100, 100],
-        success_rate: 100,
-        avg_latency_ms: 1800,
-      },
-    }
-    const passHtml = renderModels([testOnlyPass])
-    assert.match(passHtml, /Current status<\/span><span[^>]*>Healthy/)
-    assert.equal(
-      (passHtml.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
-      2
-    )
-    assert.equal(
-      (passHtml.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? [])
-        .length,
-      22
-    )
-    assert.match(passHtml, /100\.00% \(Channel test\)/)
-    assert.match(passHtml, /100\.00%/)
-    assert.match(passHtml, /1\.80s/)
-
-    const testOnlyFail: ChannelStatusRow = {
-      model_name: 'Tested Fail',
-      enabled: true,
-      last_test: { tested_at: 1800000000, success_rate: 0 },
-      test_metrics: {
-        hourly_success_rates: [...Array<null>(23).fill(null), 0],
-        success_rate: 0,
-        avg_latency_ms: 0,
-      },
-    }
-    const failHtml = renderModels([testOnlyFail])
-    assert.match(failHtml, /Current status<\/span><span[^>]*>Unhealthy/)
-    assert.equal(
-      (failHtml.match(/rounded-\[2px\][^"]*bg-red-500/g) ?? []).length,
-      1
-    )
-    assert.doesNotMatch(failHtml, /rounded-\[2px\][^"]*bg-emerald-500/)
-    assert.match(failHtml, /0\.00% \(Channel test\)/)
-
-    // Actual requests take priority over channel tests in the same hour and in summary metrics.
+  test('uses only requests for current health, hourly rates and totals even when channel tests disagree', () => {
     const mixed: ChannelStatusRow = {
       ...active,
       last_test: { tested_at: 1800000000, success_rate: 100 },
@@ -211,20 +151,25 @@ describe('Channel status', () => {
         avg_latency_ms: 2000,
       },
     }
-    const mixedHtml = renderModels([mixed])
-    // Slot 21: test 100% (green), Slot 22: real request 100% overrides test 0% (green), Slot 23: real request 0% overrides test 100% (red)
+    const html = renderModels([mixed])
+    assert.match(html, /Current status<\/span><span[^>]*>Unhealthy/)
+    assert.match(html, /98\.00%/)
+    assert.match(html, /· 0\.00%/)
+    assert.match(html, /360ms/)
+    assert.match(html, /61\.0 t\/s/)
+    assert.doesNotMatch(html, /Latest channel test|\(Channel test\)|66\.67%/)
     assert.equal(
-      (mixedHtml.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
-      2
-    )
-    assert.equal(
-      (mixedHtml.match(/rounded-\[2px\][^"]*bg-red-500/g) ?? []).length,
+      (html.match(/rounded-\[2px\][^"]*bg-red-500/g) ?? []).length,
       1
     )
-    assert.match(mixedHtml, /98\.00%/)
-    assert.match(mixedHtml, /360ms/)
-    assert.match(mixedHtml, /61\.0 t\/s/)
-    assert.doesNotMatch(mixedHtml, /66\.67%/)
+    assert.equal(
+      (html.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
+      1
+    )
+    assert.equal(
+      (html.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? []).length,
+      22
+    )
   })
   test('omits personal cache rates and their notes even when the API returns them', () => {
     const html = renderModels([
@@ -234,35 +179,20 @@ describe('Channel status', () => {
     assert.doesNotMatch(html, /cache rate|97\.86%|No requests yet/i)
     assert.match(html, /98\.00%/)
   })
-  test('shows enabled models without traffic and a distinct state for an empty catalog', () => {
-    const html = renderModels([idle])
-    assert.match(html, /Beta/)
-    assert.match(html, /No samples/)
-    assert.doesNotMatch(html, /\b0\.00%|NaN/)
+  test('shows an empty catalog separately from models without requests', () => {
     assert.match(renderModels([]), /No models available/)
   })
-  test('surfaces unhealthy models first and displays overall health summary', () => {
-    const healthy: ChannelStatusRow = {
-      model_name: 'Alpha Healthy',
-      enabled: true,
-      last_test: { tested_at: 1800000000, success_rate: 100 },
-    }
-    const critical: ChannelStatusRow = {
-      model_name: 'Zeta Broken',
-      enabled: true,
-      last_test: { tested_at: 1800000000, success_rate: 0 },
-    }
-    const { visible } = filterModels([healthy, idle, critical], '', 'all')
-    assert.deepEqual(
-      visible.map((row) => row.model_name),
-      ['Zeta Broken', 'Alpha Healthy', 'Beta']
-    )
-    const disruptionHtml = renderModels([healthy, critical])
-    assert.match(disruptionHtml, /1 models currently unhealthy/)
-    assert.match(disruptionHtml, /24 hours ago/)
-    assert.match(disruptionHtml, /Now/)
-
-    const healthyHtml = renderModels([healthy])
-    assert.match(healthyHtml, /All active models operational/)
+  test('counts enabled models without requests as healthy and sorts failures first', () => {
+    const { visible, counts } = filterModels([idle, active], '', 'all')
+    assert.deepEqual(visible, [active, idle])
+    assert.equal(counts.healthy, 1)
+    assert.equal(counts.critical, 1)
+    assert.deepEqual(filterModels([idle, active], '', 'healthy').visible, [
+      idle,
+    ])
+    const html = renderModels([idle, active])
+    assert.match(html, /1 models currently unhealthy/)
+    assert.match(html, /24 hours ago/)
+    assert.match(html, /Now/)
   })
 })

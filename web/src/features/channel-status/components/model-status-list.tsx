@@ -65,58 +65,36 @@ function ModelStatusItem(props: {
   row: ChannelStatusRow
   times: TimeSlot[]
   labels: Record<ModelHealth, string>
-  channelTestLabel: string
 }) {
   const { t } = useTranslation()
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const row = props.row
   const times = props.times
   const labels = props.labels
-  const channelTestLabel = props.channelTestLabel
   const health = modelHealth(row)
   const metrics = row.metrics
-  const testMetrics = row.test_metrics
-  const requestHistory = metrics?.hourly_success_rates ?? emptyHours
-  const testHistory = testMetrics?.hourly_success_rates ?? emptyHours
+  const defaultGreen = row.enabled && !metrics
+  const emptyHourColor = defaultGreen
+    ? colors.healthy
+    : 'bg-muted-foreground/15'
   const indicator = labels[health]
 
   const hourEntries = emptyHours.map((_, index) => {
-    const requestRate = requestHistory[index]
-    if (requestRate != null) {
-      return {
-        rate: requestRate,
-        label: `${times[index].label} · ${formatUptimePct(requestRate)}`,
-      }
-    }
-    const testRate = testHistory[index]
-    if (testRate != null) {
-      return {
-        rate: testRate,
-        label: `${times[index].label} · ${formatUptimePct(testRate)} (${channelTestLabel})`,
-      }
-    }
+    const rate = metrics?.hourly_success_rates[index]
+    const value = rate == null ? labels.idle : formatUptimePct(rate)
     return {
-      rate: null,
-      label: `${times[index].label} · ${labels.idle}`,
+      color: rate == null ? emptyHourColor : getSuccessRateDotClass(rate),
+      label: `${times[index].label} · ${value}`,
     }
   })
 
-  let successRate = '—'
-  let avgLatency = '—'
-  let throughput = '—'
-  if (metrics) {
-    successRate = formatUptimePct(metrics.success_rate)
-    avgLatency = formatLatency(metrics.avg_latency_ms)
-    throughput = formatThroughput(metrics.avg_tps)
-  } else if (testMetrics) {
-    successRate = formatUptimePct(testMetrics.success_rate)
-    avgLatency = formatLatency(testMetrics.avg_latency_ms)
-  }
-
   const measurements: [string, string][] = [
-    [t('Success rate'), successRate],
-    [t('Average latency'), avgLatency],
-    [t('Throughput'), throughput],
+    [t('Success rate'), metrics ? formatUptimePct(metrics.success_rate) : '—'],
+    [
+      t('Average latency'),
+      metrics ? formatLatency(metrics.avg_latency_ms) : '—',
+    ],
+    [t('Throughput'), metrics ? formatThroughput(metrics.avg_tps) : '—'],
   ]
 
   const hoveredEntry = hoveredIndex != null ? hourEntries[hoveredIndex] : null
@@ -149,15 +127,7 @@ function ModelStatusItem(props: {
               'inline-flex shrink-0 items-center gap-1.5 pt-0.5 text-xs font-medium',
               statusTextStyles[health]
             )}
-            title={
-              row.last_test
-                ? t('Latest channel test: {{time}}', {
-                    time: new Date(
-                      row.last_test.tested_at * 1000
-                    ).toLocaleString(),
-                  })
-                : undefined
-            }
+            title={defaultGreen ? labels.idle : undefined}
           >
             <span
               className={cn('size-2 shrink-0 rounded-full', colors[health])}
@@ -176,7 +146,7 @@ function ModelStatusItem(props: {
             className='flex h-7 items-stretch gap-[3px]'
             role='img'
             aria-label={
-              metrics || testMetrics
+              metrics
                 ? hourEntries.map((entry) => entry.label).join(', ')
                 : labels.idle
             }
@@ -189,10 +159,10 @@ function ModelStatusItem(props: {
                 onMouseEnter={() => setHoveredIndex(index)}
                 className={cn(
                   'min-w-0 flex-1 rounded-[2px] transition-opacity',
-                  hoveredIndex != null && hoveredIndex !== index && 'opacity-45',
-                  entry.rate == null
-                    ? 'bg-muted-foreground/15'
-                    : getSuccessRateDotClass(entry.rate)
+                  hoveredIndex != null &&
+                    hoveredIndex !== index &&
+                    'opacity-45',
+                  entry.color
                 )}
               />
             ))}
@@ -254,7 +224,6 @@ export function ModelStatusList(props: { snapshot: ChannelStatusSnapshot }) {
     idle: t('No samples'),
     disabled: t('Disabled'),
   }
-  const channelTestLabel = t('Channel test')
   const filters = Object.keys(labels) as (keyof typeof labels)[]
   const times = useMemo(() => {
     const hour = Math.floor(snapshot.updated_at / 3600)
@@ -482,7 +451,6 @@ export function ModelStatusList(props: { snapshot: ChannelStatusSnapshot }) {
               row={row}
               times={times}
               labels={labels}
-              channelTestLabel={channelTestLabel}
             />
           ))}
         </ul>
@@ -513,7 +481,7 @@ export function ModelStatusList(props: { snapshot: ChannelStatusSnapshot }) {
         </div>
         <p className='text-muted-foreground/85'>
           {t(
-            'Current status uses the latest test from each channel within 24 hours; mixed results are degraded. Without recent tests, it follows requests in the current hour. Each hour prefers actual requests and falls back to channel tests; summary metrics use actual requests when available.'
+            'Enabled models with no request samples in 24 hours default to green. Otherwise, current status is based on requests in the current hour.'
           )}{' '}
           {t(
             'Hourly success rates are healthy at 90% or above, degraded from 70% to below 90%, and unhealthy below 70%. Gray indicates no samples.'

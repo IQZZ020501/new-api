@@ -10,7 +10,7 @@ The expression is the billing contract between the administrator and the system.
 
 1. **Expression is self-contained** — The expression string alone determines billing. No external ratio tables, no implicit completion multipliers, no hidden conversion factors. Given the same token counts and request context, the same expression always produces the same cost.
 
-2. **Variables are opt-in** — `p` (prompt) and `c` (completion) are the base. Cache (`cr`, `cc`, `cc1h`), image (`img`), and audio (`ai`, `ao`) variables are optional. If omitted, those tokens are included in `p`/`c` and priced at their rate. The system automatically detects which variables the expression uses (via AST introspection) and adjusts token normalization accordingly.
+2. **Variables are opt-in** — `p` (prompt) and `c` (completion) are the base. Cache (`cr`, `cc`, `cc1h`, `cc12h`), image (`img`), and audio (`ai`, `ao`) variables are optional. If omitted, those tokens are included in `p`/`c` and priced at their rate. The system automatically detects which variables the expression uses (via AST introspection) and adjusts token normalization accordingly.
 
 3. **Prices are real prices** — Expression coefficients are actual $/1M tokens prices as published by providers. No ratio conversion, no `/2` convention. `p * 2.5` means $2.50 per 1M prompt tokens.
 
@@ -35,6 +35,7 @@ Powered by [expr-lang/expr](https://github.com/expr-lang/expr). Expressions are 
 | `cr` | 缓存命中（读取）token 数 |
 | `cc` | 缓存创建 token 数（Claude 5分钟 TTL / 通用） |
 | `cc1h` | 缓存创建 token 数 — 1小时 TTL（Claude 专用） |
+| `cc12h` | OpenAI 12 小时缓存写入量。仅当表达式引用它且 30 分钟与 12 小时明细合计等于总写入量时，从 `cc` 单独拆出，否则总写入量沿用原有计价方式。 |
 | `img` | 图片输入 token 数 |
 | `ai` | 音频输入 token 数 |
 
@@ -178,11 +179,13 @@ After the upstream response returns with actual token usage:
    - Converts via `quotaConversion()` (version-dispatched)
    - Returns actual quota
 
+For OpenAI text requests, `service/service_tier.go` can select an independent published Fast or Ultrafast expression after channel filtering and upstream confirmation. The request start time selects the applicable promotional price. The confirmed rate applies only within the requested and forwarded speed limits. Token normalization uses the variables of the selected expression. Settlement evaluates a copy of the snapshot with the same group ratio and quota conversion, leaving the original available for standard billing. See [speed pricing](../../docs/project/billing-and-data.md#openai-速度档).
+
 ### 5. Log Display
 
 **Files**: `service/log_info_generate.go`, `web/src/helpers/render.jsx`
 
-Backend: `InjectTieredBillingInfo()` adds `billing_mode`, `expr_b64` (base64 expression), and `matched_tier` to the log's `other` JSON.
+Backend: `InjectTieredBillingInfo()` adds `billing_mode`, `expr_b64` (the actual settlement expression), and `matched_tier` to the log's `other` JSON. When applicable, `billed_service_tier` identifies the speed independently of the context tier and `cache_write_tokens_12h` is a subset of `cache_write_tokens`.
 
 Frontend: Detects `billing_mode === "tiered_expr"`, decodes `expr_b64`, parses tiers via shared `parseTiersFromExpr()`, and renders pricing breakdown.
 

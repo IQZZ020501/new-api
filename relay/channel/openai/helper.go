@@ -164,22 +164,36 @@ func ProcessStreamResponse(streamResponse dto.ChatCompletionsStreamResponse, res
 	return nil
 }
 
-func processTokenData(relayMode int, data string, responseTextBuilder *strings.Builder, toolCount *int) error {
-	switch relayMode {
+func processTokenData(info *relaycommon.RelayInfo, data string, responseTextBuilder *strings.Builder, toolCount *int) (*dto.ChatCompletionsStreamResponse, error) {
+	switch info.RelayMode {
 	case relayconstant.RelayModeChatCompletions:
-		var streamResponse dto.ChatCompletionsStreamResponse
-		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
-			return err
+		var streamResponse struct {
+			dto.ChatCompletionsStreamResponse
+			Error       json.RawMessage `json:"error"`
+			ServiceTier json.RawMessage `json:"service_tier"`
 		}
-		return ProcessStreamResponse(streamResponse, responseTextBuilder, toolCount)
+		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
+			return nil, err
+		}
+		if len(streamResponse.Error) > 0 && string(streamResponse.Error) != "null" {
+			info.UpstreamServiceTier = ""
+			info.StreamStatus.RecordError("upstream chat stream error")
+			return nil, ProcessStreamResponse(streamResponse.ChatCompletionsStreamResponse, responseTextBuilder, toolCount)
+		}
+		if streamResponse.IsFinished() || (len(streamResponse.Choices) == 0 && streamResponse.Usage != nil && len(streamResponse.ServiceTier) != 0) {
+			// A usage-only chunk may omit the finish chunk's tier. An explicit
+			// unknown tier, however, supersedes that earlier confirmation.
+			info.UpstreamServiceTier = completedServiceTier(common.StringToByteSlice(data), "")
+		}
+		return &streamResponse.ChatCompletionsStreamResponse, ProcessStreamResponse(streamResponse.ChatCompletionsStreamResponse, responseTextBuilder, toolCount)
 	case relayconstant.RelayModeCompletions:
 		var streamResponse dto.CompletionsStreamResponse
 		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
-			return err
+			return nil, err
 		}
 		processCompletionsStreamResponse(streamResponse, responseTextBuilder)
 	}
-	return nil
+	return nil, nil
 }
 
 func processCompletionsStreamResponse(streamResponse dto.CompletionsStreamResponse, responseTextBuilder *strings.Builder) {

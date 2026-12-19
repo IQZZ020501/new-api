@@ -54,6 +54,7 @@ export type PricingModel = {
   billing_mode?: string
   /** Raw expression describing dynamic / tiered billing */
   billing_expr?: string
+  group_billing_expr?: Record<string, string>
   /** Pricing version returned by backend, useful for cache busting */
   pricing_version?: string
   /**

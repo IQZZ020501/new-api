@@ -110,6 +110,11 @@ type RelayInfo struct {
 	IsFirstRequest         bool
 	AudioUsage             bool
 	ReasoningEffort        string
+	RequestedServiceTier   string
+	ForwardedServiceTier   string
+	ForwardedModelChanged  bool
+	requestedModel         string
+	UpstreamServiceTier    string
 	UserSetting            dto.UserSetting
 	UserEmail              string
 	UserQuota              int
@@ -191,7 +196,32 @@ type RelayInfo struct {
 	*TaskRelayInfo
 }
 
+// NormalizeServiceTier keeps arbitrary client and upstream strings out of logs.
+// A missing or unrecognized tier does not confirm standard service.
+func NormalizeServiceTier(value string) string {
+	tier := strings.TrimSpace(value)
+	if len(tier) > len("ultrafast") {
+		return ""
+	}
+	tier = strings.ToLower(tier)
+	switch tier {
+	case "default", "auto", "priority", "fast", "ultrafast", "flex", "scale":
+		return strings.Clone(tier)
+	}
+	return ""
+}
+
+// RecordForwardedServiceTier inspects the final JSON after filtering and overrides.
+func (info *RelayInfo) RecordForwardedServiceTier(body []byte) {
+	info.ForwardedServiceTier = NormalizeServiceTier(gjson.GetBytes(body, "service_tier").Str)
+	info.ForwardedModelChanged = info.OriginModelName != "" && gjson.GetBytes(body, "model").Str != info.OriginModelName
+}
+
 func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
+	// The original request survives retries, channel-specific results do not.
+	info.ForwardedServiceTier = ""
+	info.ForwardedModelChanged = false
+	info.UpstreamServiceTier = ""
 	channelType := common.GetContextKeyInt(c, constant.ContextKeyChannelType)
 	paramOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelParamOverride)
 	headerOverride := common.GetContextKeyStringMap(c, constant.ContextKeyChannelHeaderOverride)
@@ -236,6 +266,11 @@ func (info *RelayInfo) InitChannelMeta(c *gin.Context) {
 	}
 
 	info.ChannelMeta = channelMeta
+	// Body passthrough skips conversion and sends the original client model,
+	// even if a previous channel changed the request DTO during a retry.
+	if channelMeta.ChannelSetting.PassThroughBodyEnabled || model_setting.GetGlobalSettings().PassThroughRequestEnabled {
+		info.ForwardedModelChanged = info.OriginModelName != "" && info.requestedModel != info.OriginModelName
+	}
 
 	// Channel identity feeds the converter options snapshot (e.g.
 	// OpenRouterDialect); drop the cache so a cross-channel retry rebuilds it.
@@ -395,6 +430,8 @@ func GenRelayInfoEmbedding(c *gin.Context, request dto.Request) *RelayInfo {
 
 func GenRelayInfoResponses(c *gin.Context, request *dto.OpenAIResponsesRequest) *RelayInfo {
 	info := genBaseRelayInfo(c, request)
+	info.requestedModel = request.Model
+	info.RequestedServiceTier = NormalizeServiceTier(request.ServiceTier)
 	info.RelayMode = relayconstant.RelayModeResponses
 	info.RelayFormat = types.RelayFormatOpenAIResponses
 
@@ -437,6 +474,10 @@ func GenRelayInfoImage(c *gin.Context, request dto.Request) *RelayInfo {
 
 func GenRelayInfoOpenAI(c *gin.Context, request dto.Request) *RelayInfo {
 	info := genBaseRelayInfo(c, request)
+	if chat, ok := request.(*dto.GeneralOpenAIRequest); ok {
+		info.requestedModel = chat.Model
+		info.RequestedServiceTier = NormalizeServiceTier(gjson.ParseBytes(chat.ServiceTier).Str)
+	}
 	info.RelayFormat = types.RelayFormatOpenAI
 	return info
 }
@@ -652,6 +693,8 @@ func (info *RelayInfo) GetFinalRequestRelayFormat() types.RelayFormat {
 
 func GenRelayInfoResponsesCompaction(c *gin.Context, request *dto.OpenAIResponsesCompactionRequest) *RelayInfo {
 	info := genBaseRelayInfo(c, request)
+	info.requestedModel = request.Model
+	info.RequestedServiceTier = NormalizeServiceTier(request.ServiceTier)
 	if info.RelayMode == relayconstant.RelayModeUnknown {
 		info.RelayMode = relayconstant.RelayModeResponsesCompact
 	}

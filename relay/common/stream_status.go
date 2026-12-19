@@ -23,6 +23,11 @@ const (
 
 const maxStreamErrorEntries = 20
 
+const (
+	DisconnectUsageReported = "reported"
+	DisconnectUsageMissing  = "missing"
+)
+
 type StreamErrorEntry struct {
 	Message   string
 	Timestamp time.Time
@@ -32,6 +37,8 @@ type StreamStatus struct {
 	EndReason StreamEndReason
 	EndError  error
 	endOnce   sync.Once
+	// Set by the adapter after all stream workers have stopped.
+	DisconnectUsage string
 
 	mu         sync.Mutex
 	Errors     []StreamErrorEntry

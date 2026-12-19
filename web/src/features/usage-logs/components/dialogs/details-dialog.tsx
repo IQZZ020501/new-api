@@ -66,6 +66,8 @@ import { cn } from '@/lib/utils'
 import type { UsageLog } from '../../data/schema'
 import {
   parseLogOther,
+  cacheWriteTotal,
+  formatModelName,
   getParamOverrideActionLabel,
   parseAuditLine,
   decodeBillingExprB64,
@@ -75,6 +77,7 @@ import {
   getFirstResponseTimeColor,
   getResponseTimeColor,
   renderAuditContent,
+  serviceTierLabel,
 } from '../../lib/format'
 import {
   getLogTypeConfig,
@@ -229,6 +232,30 @@ function quotaSaturationKindLabel(
   if (kind === 'overflow') return t('Overflow')
   if (kind === 'underflow') return t('Underflow')
   return t('Invalid (NaN)')
+}
+
+export function ServiceTierDetails(props: { other: LogOtherData }) {
+  const { t } = useTranslation()
+  const requested = serviceTierLabel(props.other.requested_service_tier, t)
+  const forwarded = serviceTierLabel(props.other.forwarded_service_tier, t)
+  const upstream = serviceTierLabel(props.other.upstream_service_tier, t)
+  const billed = serviceTierLabel(props.other.billed_service_tier, t)
+  if (!requested && !forwarded && !upstream && !billed) return null
+
+  return (
+    <DetailSection label={t('Service Tier')}>
+      <DetailRow label={t('Request')} value={requested ?? t('Not set')} />
+      <DetailRow
+        label={t('Forwarded')}
+        value={forwarded ?? (requested ? t('Not forwarded') : t('Not set'))}
+      />
+      <DetailRow
+        label={t('Upstream Response')}
+        value={upstream ?? t('Not returned')}
+      />
+      <DetailRow label={t('Billed')} value={billed ?? t('Not recorded')} />
+    </DetailSection>
+  )
 }
 
 function BillingBreakdown(props: {
@@ -419,14 +446,15 @@ function BillingBreakdown(props: {
   )
 }
 
-function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
+export function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
   const { t } = useTranslation()
   const { log, other } = props
 
   const promptTokens = log.prompt_tokens || 0
   const completionTokens = log.completion_tokens || 0
   const cacheRead = other.cache_tokens || 0
-  const cacheWrite = other.cache_creation_tokens || 0
+  const cacheWrite = cacheWriteTotal(other)
+  const cacheWrite12h = other.cache_write_tokens_12h ?? 0
   const cacheWrite5m = other.cache_creation_tokens_5m || 0
   const cacheWrite1h = other.cache_creation_tokens_1h || 0
   const hasTokens = promptTokens > 0 || completionTokens > 0
@@ -449,10 +477,27 @@ function TokenBreakdown(props: { log: UsageLog; other: LogOtherData }) {
   }
 
   if (cacheWrite > 0 && cacheWrite5m === 0 && cacheWrite1h === 0) {
-    rows.push({
-      label: t('Cache Write'),
-      value: cacheWrite.toLocaleString(),
-    })
+    if (
+      Number.isSafeInteger(cacheWrite12h) &&
+      cacheWrite12h > 0 &&
+      cacheWrite12h <= cacheWrite
+    ) {
+      if (cacheWrite > cacheWrite12h) {
+        rows.push({
+          label: t('Cache Write (30m)'),
+          value: (cacheWrite - cacheWrite12h).toLocaleString(),
+        })
+      }
+      rows.push({
+        label: t('Cache Write (12h)'),
+        value: cacheWrite12h.toLocaleString(),
+      })
+    } else {
+      rows.push({
+        label: t('Cache Write'),
+        value: cacheWrite.toLocaleString(),
+      })
+    }
   }
 
   if (cacheWrite5m > 0) {
@@ -664,6 +709,13 @@ export function DetailsDialog(props: DetailsDialogProps) {
       <div className='w-full max-w-full min-w-0 space-y-2.5 overflow-x-hidden py-1 sm:space-y-3'>
         {/* Overview section - key identifiers */}
         <div className='min-w-0 space-y-1'>
+          {isConsume && props.log.model_name && (
+            <DetailRow
+              label={t('Model')}
+              value={formatModelName(props.log, other).name}
+              mono
+            />
+          )}
           {props.log.request_id && (
             <DetailRow
               label={t('Request ID')}
@@ -1050,6 +1102,8 @@ export function DetailsDialog(props: DetailsDialogProps) {
             }
           />
         )}
+
+        {other && isConsume && <ServiceTierDetails other={other} />}
 
         {/* System prompt override */}
         {other?.is_system_prompt_overwritten && (

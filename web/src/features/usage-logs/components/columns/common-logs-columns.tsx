@@ -44,11 +44,13 @@ import { LOG_TYPE_ALL_VALUE } from '../../constants'
 import type { UsageLog } from '../../data/schema'
 import {
   formatModelName,
+  cacheWriteTotal,
   getTieredBillingSummary,
   hasAnyCacheTokens,
   parseLogOther,
   isViolationFeeLog,
   renderAuditContent,
+  serviceTierSummary,
 } from '../../lib/format'
 import {
   isDisplayableLogType,
@@ -175,9 +177,12 @@ function buildTypeDetailSegments(
 
       const cacheEntries = tieredSummary.priceEntries
         .filter((entry) =>
-          ['cacheReadPrice', 'cacheCreatePrice', 'cacheCreate1hPrice'].includes(
-            entry.field
-          )
+          [
+            'cacheReadPrice',
+            'cacheCreatePrice',
+            'cacheCreate1hPrice',
+            'cacheCreate12hPrice',
+          ].includes(entry.field)
         )
         .map((entry) => {
           return formatPriceCompact(entry.price)
@@ -198,6 +203,7 @@ function buildTypeDetailSegments(
               'cacheReadPrice',
               'cacheCreatePrice',
               'cacheCreate1hPrice',
+              'cacheCreate12hPrice',
             ].includes(entry.field)
         )
         .map((entry) => `${t(entry.shortLabel)} ${formatPrice(entry.price)}`)
@@ -605,14 +611,22 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
         const log = row.original
         if (!isDisplayableLogType(log.type)) return null
 
-        const modelInfo = formatModelName(log)
+        const other = parseLogOther(log.other)
+        const modelInfo = formatModelName(log, other)
+        const speed = serviceTierSummary(other, t)
 
         return (
-          <div className='flex w-fit flex-col gap-0.5'>
+          <div className='flex w-fit max-w-full flex-col gap-0.5'>
             <ModelBadge
-              modelName={modelInfo.name}
+              modelName={log.model_name}
+              displayName={modelInfo.name}
               actualModel={modelInfo.actualModel}
             />
+            {speed && (
+              <span className='text-muted-foreground max-w-44 text-xs leading-tight whitespace-normal'>
+                {speed}
+              </span>
+            )}
           </div>
         )
       },
@@ -658,12 +672,7 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
         }
 
         const cacheReadTokens = other?.cache_tokens || 0
-        const cacheWrite5m = other?.cache_creation_tokens_5m || 0
-        const cacheWrite1h = other?.cache_creation_tokens_1h || 0
-        const hasSplitCache = cacheWrite5m > 0 || cacheWrite1h > 0
-        const cacheWriteTokens = hasSplitCache
-          ? cacheWrite5m + cacheWrite1h
-          : other?.cache_creation_tokens || 0
+        const cacheWriteTokens = cacheWriteTotal(other)
 
         return (
           <div className='flex flex-col gap-0.5'>

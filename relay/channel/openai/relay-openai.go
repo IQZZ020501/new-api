@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relay/channel/openrouter"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/relayconvert"
@@ -124,10 +125,15 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 
 	// 检查是否为音频模型
 	isAudioModel := strings.Contains(strings.ToLower(model), "audio")
+	var finalUsage *dto.Usage
+	var drain helper.StreamScannerOption
+	if !isAudioModel && info.RelayMode == relayconstant.RelayModeChatCompletions {
+		drain = usageDrainOption()
+	}
 
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
-		if lastStreamData != "" {
-			if err := HandleStreamFormat(c, info, lastStreamData, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
+		if lastStreamData != "" && c.Request.Context().Err() == nil {
+			if err := HandleStreamFormat(c, info, lastStreamData, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil && c.Request.Context().Err() == nil {
 				common.SysLog("error handling stream format: " + err.Error())
 				sr.Error(err)
 			}
@@ -140,12 +146,35 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 
 			lastStreamData = data
 			collectStreamFunctionCallNames(data, seenStreamToolCalls, &streamFunctionCallNames)
-			if err := processTokenData(info.RelayMode, data, &responseTextBuilder, &toolCount); err != nil {
+			chunk, err := processTokenData(info, data, &responseTextBuilder, &toolCount)
+			if drain != nil && c.Request.Context().Err() != nil {
+				// Only provider usage counts after disconnect. Release the
+				// estimated text buffer while waiting for the last chunk.
+				responseTextBuilder.Reset()
+			}
+			if err != nil {
 				logger.LogError(c, "error processing stream token data: "+err.Error())
 				sr.Error(err)
 			}
+			if reported := terminalChatUsage(chunk); reported != nil {
+				finalUsage = reported
+				// A finish chunk may still be followed by usage-only totals.
+				if len(chunk.Choices) == 0 && drain != nil && c.Request.Context().Err() != nil {
+					sr.Done()
+				}
+			}
 		}
-	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput))
+	}, helper.WithFirstResponsePredicate(hasOpenAIStreamOutput), drain)
+	for _, name := range streamFunctionCallNames {
+		info.CountBillableToolCall(dto.BuildInCallFunctionCall, name)
+	}
+	if drain != nil && c.Request.Context().Err() != nil {
+		applyUsagePostProcessing(info, finalUsage, common.StringToByteSlice(lastStreamData))
+		return disconnectedUsage(info, finalUsage), nil
+	}
+	if !info.StreamStatus.IsNormalEnd() || info.StreamStatus.HasErrors() {
+		info.UpstreamServiceTier = ""
+	}
 
 	// 对音频模型，从倒数第二个stream data中提取usage信息
 	if isAudioModel && secondLastStreamData != "" {
@@ -184,10 +213,6 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	}
 
 	applyUsagePostProcessing(info, usage, common.StringToByteSlice(lastStreamData))
-
-	for _, name := range streamFunctionCallNames {
-		info.CountBillableToolCall(dto.BuildInCallFunctionCall, name)
-	}
 
 	HandleFinalResponse(c, info, lastStreamData, responseId, createAt, model, systemFingerprint, usage, containStreamUsage)
 
@@ -252,6 +277,7 @@ func OpenaiHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Respo
 	if oaiError := simpleResponse.GetOpenAIError(); oaiError != nil && oaiError.Type != "" {
 		return nil, types.WithOpenAIError(*oaiError, resp.StatusCode)
 	}
+	info.UpstreamServiceTier = completedServiceTier(responseBody, "")
 
 	for _, choice := range simpleResponse.Choices {
 		if choice.FinishReason == constant.FinishReasonContentFilter {

@@ -12,6 +12,32 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+func TestServiceTierSurvivesChatToResponses(t *testing.T) {
+	for _, tier := range []string{"priority", "ultrafast", "default", "auto", "flex", "scale", "custom"} {
+		t.Run(tier, func(t *testing.T) {
+			value, err := kitutil.Marshal(tier)
+			require.NoError(t, err)
+			out, err := ChatCompletionsRequestToResponsesRequest(&dto.GeneralOpenAIRequest{
+				Model: "gpt-test", ReasoningEffort: "ultra", ServiceTier: value,
+			})
+			require.NoError(t, err)
+			body, err := kitutil.Marshal(out)
+			require.NoError(t, err)
+			assert.Equal(t, tier, gjson.GetBytes(body, "service_tier").Str)
+			assert.Equal(t, "ultra", gjson.GetBytes(body, "reasoning.effort").Str)
+		})
+	}
+	for _, raw := range []json.RawMessage{nil, json.RawMessage("null")} {
+		out, err := ChatCompletionsRequestToResponsesRequest(&dto.GeneralOpenAIRequest{Model: "gpt-test", ServiceTier: raw})
+		require.NoError(t, err)
+		assert.Empty(t, out.ServiceTier)
+	}
+	_, err := ChatCompletionsRequestToResponsesRequest(&dto.GeneralOpenAIRequest{
+		Model: "gpt-test", ServiceTier: json.RawMessage(`{"value":"priority"}`),
+	})
+	require.ErrorContains(t, err, "service_tier")
+}
+
 func TestChatCompletionsRequestToResponsesRequestInstructionsAndTools(t *testing.T) {
 	req := &dto.GeneralOpenAIRequest{
 		Model: "gpt-test",

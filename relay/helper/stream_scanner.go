@@ -79,6 +79,15 @@ type StreamScannerOption func(*streamScannerConfig)
 
 type streamScannerConfig struct {
 	isFirstResponse func(data string) bool
+	usageGrace      time.Duration
+}
+
+// WithUsageDrain lets a text adapter collect a final usage frame after the
+// downstream client leaves. The adapter must suppress all further writes.
+func WithUsageDrain(grace time.Duration) StreamScannerOption {
+	return func(cfg *streamScannerConfig) {
+		cfg.usageGrace = grace
+	}
 }
 
 // WithFirstResponsePredicate delays info.SetFirstResponseTime until a
@@ -106,6 +115,7 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	// 无条件新建 StreamStatus
 	info.StreamStatus = relaycommon.NewStreamStatus()
 
+	client := c.Request.Context()
 	ctx, cancel := context.WithCancel(context.Background())
 
 	streamingTimeout := time.Duration(constant.StreamingTimeout) * time.Second
@@ -196,9 +206,15 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 					func() {
 						writeMutex.Lock()
 						defer writeMutex.Unlock()
+						if client.Err() != nil {
+							return
+						}
 						ExtendWriteDeadline(c)
 						err = PingData(c)
 					}()
+					if client.Err() != nil {
+						return
+					}
 					if err != nil {
 						logger.LogError(c, "ping data error: "+err.Error())
 						info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonPingFail, err)
@@ -238,7 +254,9 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			func() {
 				writeMutex.Lock()
 				defer writeMutex.Unlock()
-				ExtendWriteDeadline(c)
+				if client.Err() == nil {
+					ExtendWriteDeadline(c)
+				}
 				dataHandler(data, sr)
 			}()
 			if sr.IsStopped() {
@@ -306,7 +324,7 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 			}
 		}
 
-		if err := scanner.Err(); err != nil {
+		if err := scanner.Err(); err != nil && ctx.Err() == nil {
 			if err != io.EOF {
 				logger.LogError(c, "scanner error: "+err.Error())
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonScannerErr, err)
@@ -321,13 +339,26 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonTimeout, nil)
 	case <-stopChan:
 		// EndReason already set by the goroutine that triggered stopChan
-	case <-c.Request.Context().Done():
-		// 客户端断开：立即 cleanup 关闭上游 resp.Body，解除 scanner 阻塞并让上游停止生成，
-		// 避免为已放弃的请求继续消费上游 token。
-		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, c.Request.Context().Err())
+	case <-client.Done():
+		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, client.Err())
+		if cfg.usageGrace > 0 {
+			// Never reset this deadline on data or keepalives. The original
+			// request owns settlement and joins both workers before returning.
+			select {
+			case <-stopChan:
+			case <-ticker.C:
+			case <-time.After(cfg.usageGrace):
+			}
+		}
 	}
 
 	cleanup()
+	// The reader can reach EOF/[DONE] before a queued write notices the
+	// disconnect. Reconcile only after all workers have joined.
+	if cfg.usageGrace > 0 && client.Err() != nil && info.StreamStatus.IsNormalEnd() {
+		info.StreamStatus.EndReason = relaycommon.StreamEndReasonClientGone
+		info.StreamStatus.EndError = client.Err()
+	}
 	if info.StreamStatus.IsNormalEnd() && !info.StreamStatus.HasErrors() {
 		logger.LogInfo(c, fmt.Sprintf("stream ended: %s", info.StreamStatus.Summary()))
 	} else {

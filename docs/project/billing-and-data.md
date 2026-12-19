@@ -25,7 +25,7 @@ erDiagram
 | `Token` | 模型调用凭证及有效期、额度、模型、分组、IP、指定渠道限制 | `model/token.go` |
 | `Channel` | 上游类型、密钥、模型、分组、优先级、权重、映射和覆盖配置 | `model/channel.go` |
 | `Ability` | `group + model + channel_id` 的可用关系，以及该渠道对该模型最近完成的测试时间与结果 | `model/ability.go`、`model/channel_test_result.go` |
-| `ChannelModelTestHistory` | 按渠道、模型和整点小时记录最近完成的渠道测试结果与耗时，用于渠道状态 24 小时历史兜底 | `model/channel_test_result.go` |
+| `ChannelModelTestHistory` | 按渠道、模型和整点小时记录最近完成的渠道测试结果与耗时，供渠道状态接口单独汇总 `test_metrics` | `model/channel_test_result.go` |
 | `Model`、`Vendor` | 展示和管理模型/供应商元数据 | `model/model_meta.go`、`model/vendor_meta.go` |
 | `SubscriptionPlan`、`UserSubscription` | 订阅规则、周期、额度、用户持有状态和已用额度 | `model/subscription.go` |
 | `Task`、`Midjourney` | 异步生成请求、上游任务 ID、状态、属性和计费上下文 | `model/task.go`、`model/midjourney.go` |
@@ -69,6 +69,21 @@ erDiagram
 
 动态计费表达式的变量、版本、token 归一化和换算公式以 [Billing Expression System](../../pkg/billingexpr/expr.md) 为唯一详细说明。本文件只说明它在总链路中的位置。
 
+### 分组单价
+
+在 `billing_setting.group_billing_expr` 中按实际使用分组和原始模型 ID 配置标准档表达式。例如 `{"retail":{"shared":"tier(\"base\", p * 2 + c * 10 + cr * 0.2)"}}`。通过管理员选项接口保存时，value 是整张表序列化后的 JSON 字符串。写入前校验全部表达式，非法配置保留原表。用空对象 `{}` 清除覆盖。
+
+仅 `tiered_expr` 模型使用分组单价。未命中时回退到该模型的全局表达式。表达式系数不含分组倍率，使用分组或用户专属倍率仍只应用一次。全局模型价格同步与分组价格独立，更新全局价后应另行复核已覆盖的分组。
+
+### OpenAI 速度档
+
+采用 `tiered_expr` 的 OpenAI 文本模型以管理员配置的表达式作为标准价。`service/service_tier.go` 按模型和服务档选择[官方 API 价格](https://developers.openai.com/api/docs/pricing#text-tokens)（核对日期 2026-12-19）。加速价使用独立表达式，沿用请求开始时的分组倍率和额度换算，工具调用费单算。固定价、倍率模式和单独命名的 Compact 计价项沿用原配置。
+
+- Fast 接受 `priority`、`fast`。GPT-6 系列及 GPT-5.6 的列价模型按 272,000 输入 token（含缓存）区分长短上下文。GPT-5.5 仅在输入少于 272,000 时有 Fast 价。
+- Ultrafast 适用于 GPT-6.2 Astra、GPT-6.2 Sol、GPT-6 Astra、GPT-6.1 Sol。前两者在太平洋时间 2027-03-01 零点前为官方标准价的 3 倍，此后为 6 倍。后两者为 6 倍。以请求开始时间为准。
+- 请求加速时保留钱包和令牌的预扣检查。按渠道实际发出的档位补充预留，跨渠道重试只补差额。最终服务档不得超过客户端申请档和实际转发档，上游从 Ultrafast 降至 Fast 时按 Fast 价结算。模型被替换、档位缺失、未透传、超出授权或未列价时按标准表达式结算。表达式执行失败时，额外预留的加速差额不能计入回退费用。
+- 维护价格时同步核对 `service/service_tier_test.go` 的缓存拆分、上下文、促销时间、降档和分组倍率用例。日志的 `expr_b64` 保存实际结算表达式，便于核账。
+
 ## 统一计费会话
 
 `service.BillingSession` 封装一次请求的预扣、补充预留、结算和退款。它同时处理资金来源与 API 令牌额度，避免各 Relay 处理器自行拼装扣费步骤。
@@ -91,6 +106,7 @@ stateDiagram-v2
 - 预扣先处理令牌额度，再处理资金来源；资金来源失败时回滚令牌额度。
 - 结算以 `actualQuota - preConsumedQuota` 为差额，正数补扣，负数退还。
 - `Settle` 和 `Refund` 有状态保护，避免同一会话重复处理。
+- OpenAI 文本流在客户端断开后用 `other.stream_status.disconnect_usage` 标记对账状态。`reported` 表示收到上游最终用量，按原分组快照和实际确认的速度档结算。未完成响应有明确用量时按标准档计费。`missing` 表示未取得可用的最终用量，退回 Token 预扣，仅结算已确认的工具调用费，并通过本地与上游请求 ID 对账。断开记录保留 `client_gone`，部分文本和预估输入量不参与断开后的 Token 扣费。
 - 钱包退款是非幂等加法，不能盲目重试；订阅退款依赖请求 ID 和事务保护，可有限重试。
 - 免费模型跳过预扣；高额度钱包用户可按信任阈值跳过预扣，但订阅不使用该旁路。
 - 异步任务可强制预扣，完成轮询后再根据真实任务参数调整。

@@ -2,13 +2,37 @@ package service
 
 import (
 	"context"
+	"net/http/httptest"
 	"testing"
 
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestServiceTierLogSeparatesRequestForwardAndResponse(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	info := &relaycommon.RelayInfo{
+		ChannelMeta:          &relaycommon.ChannelMeta{},
+		RequestedServiceTier: " priority ",
+		ForwardedServiceTier: "ULTRAFAST",
+		UpstreamServiceTier:  "default",
+	}
+	other := GenerateTextOtherInfo(c, info, 1, 1, 1, 0, 0, 0, 1)
+	assert.Equal(t, "priority", other["requested_service_tier"])
+	assert.Equal(t, "ultrafast", other["forwarded_service_tier"])
+	assert.Equal(t, "default", other["upstream_service_tier"])
+
+	info.RequestedServiceTier = "private text"
+	info.ForwardedServiceTier = ""
+	info.UpstreamServiceTier = ""
+	other = GenerateTextOtherInfo(c, info, 1, 1, 1, 0, 0, 0, 1)
+	assert.NotContains(t, other, "requested_service_tier")
+	assert.NotContains(t, other, "forwarded_service_tier")
+	assert.NotContains(t, other, "upstream_service_tier")
+}
 
 func TestAppendStreamStatusIncludesDiagnosticContext(t *testing.T) {
 	relayInfo := &relaycommon.RelayInfo{

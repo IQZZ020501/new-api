@@ -28,7 +28,7 @@ import {
   type BillingVar,
   type ParsedTier,
 } from './billing-expr'
-import { getDisplayGroupRatio } from './model-helpers'
+import { getConfiguredGroupRatio, getDisplayGroup } from './model-helpers'
 
 type DynamicPriceOptions = {
   tokenUnit: TokenUnit
@@ -66,11 +66,14 @@ export function isDynamicPricingModel(model: PricingModel): boolean {
   return model.billing_mode === 'tiered_expr' && Boolean(model.billing_expr)
 }
 
-export function getDynamicDisplayGroupRatio(
+export function getGroupBillingExpr(
   model: PricingModel,
-  selectedGroup?: string
-): number {
-  return getDisplayGroupRatio(model, selectedGroup)
+  group?: string
+): string {
+  const override = group && model.group_billing_expr?.[group]
+  return typeof override === 'string' && override.trim()
+    ? override
+    : model.billing_expr || ''
 }
 
 function applyRechargeRate(
@@ -107,22 +110,6 @@ export function formatDynamicUnitPrice(
   })
 }
 
-export function getDynamicPricingTiers(model: PricingModel): ParsedTier[] {
-  if (!isDynamicPricingModel(model)) return []
-  const { billingExpr } = splitBillingExprAndRequestRules(
-    model.billing_expr || ''
-  )
-  return parseTiersFromExpr(billingExpr)
-}
-
-export function hasDynamicRequestRules(model: PricingModel): boolean {
-  if (!isDynamicPricingModel(model)) return false
-  const { requestRuleExpr } = splitBillingExprAndRequestRules(
-    model.billing_expr || ''
-  )
-  return Boolean(tryParseRequestRuleExpr(requestRuleExpr || '')?.length)
-}
-
 export function getDynamicPriceEntries(
   tier: ParsedTier | null,
   options: DynamicPriceOptions
@@ -155,20 +142,31 @@ export function getDynamicPriceEntries(
 
 export function getDynamicPricingSummary(
   model: PricingModel,
-  options: DynamicPriceOptions
+  options: DynamicPriceOptions & { selectedGroup?: string }
 ): DynamicPricingSummary | null {
   if (!isDynamicPricingModel(model)) return null
 
-  const tiers = getDynamicPricingTiers(model)
+  const group = getDisplayGroup(model, options.selectedGroup)
+  const ratio = group
+    ? getConfiguredGroupRatio(model.group_ratio ?? {}, group)
+    : 1
+  const rawExpression = getGroupBillingExpr(model, group)
+  const { billingExpr, requestRuleExpr } =
+    splitBillingExprAndRequestRules(rawExpression)
+  const tiers = parseTiersFromExpr(billingExpr)
   const tier = tiers[0] || null
-  const entries = getDynamicPriceEntries(tier, options)
-  const rawExpression = model.billing_expr || ''
+  const entries = getDynamicPriceEntries(tier, {
+    ...options,
+    groupRatioMultiplier: options.groupRatioMultiplier ?? ratio,
+  })
 
   return {
     tiers,
     tier,
     tierCount: tiers.length,
-    hasRequestRules: hasDynamicRequestRules(model),
+    hasRequestRules: Boolean(
+      tryParseRequestRuleExpr(requestRuleExpr || '')?.length
+    ),
     isSpecialExpression: rawExpression.trim().length > 0 && tiers.length === 0,
     rawExpression,
     entries,

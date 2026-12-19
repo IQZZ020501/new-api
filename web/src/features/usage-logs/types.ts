@@ -169,6 +169,8 @@ export interface LogOtherData {
   text_input?: number
   text_output?: number
   cache_tokens?: number
+  cache_write_tokens?: number
+  cache_write_tokens_12h?: number
   cache_creation_tokens?: number
   cache_creation_tokens_5m?: number
   cache_creation_tokens_1h?: number
@@ -193,6 +195,10 @@ export interface LogOtherData {
   billing_mode?: string
   expr_b64?: string
   matched_tier?: string
+  requested_service_tier?: string
+  forwarded_service_tier?: string
+  upstream_service_tier?: string
+  billed_service_tier?: string
   reasoning_effort?: string
   image?: boolean
   image_ratio?: number

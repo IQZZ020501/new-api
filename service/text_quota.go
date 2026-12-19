@@ -430,11 +430,13 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 
 	var tieredResult *billingexpr.TieredResult
 	tieredBillingApplied := false
-	if originUsage != nil {
-		var tieredUsedVars map[string]bool
-		if snap := relayInfo.TieredBillingSnapshot; snap != nil {
-			tieredUsedVars = billingexpr.UsedVars(snap.ExprString)
-		}
+	if relayInfo.StreamStatus != nil && relayInfo.StreamStatus.DisconnectUsage == relaycommon.DisconnectUsageMissing {
+		// An expression can contain a fixed fee or fall back to the reserved
+		// estimate. Only independently confirmed tools are billable here.
+		summary.Quota = composeTieredTextQuota(relayInfo, summary, 0, nil)
+		extraContent = append(extraContent, "客户端断开，上游未返回最终用量，待对账")
+	} else if originUsage != nil {
+		tieredUsedVars := tieredUsageVars(relayInfo, billingUsage.PromptTokens)
 		tieredOk, tieredQuota, tieredRes := TryTieredSettle(relayInfo, BuildTieredTokenParams(billingUsage, summary.IsClaudeUsageSemantic, tieredUsedVars))
 		if tieredOk {
 			tieredBillingApplied = true

@@ -2,6 +2,7 @@ package helper
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -10,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -266,8 +268,47 @@ func HasModelBillingConfig(modelName string) bool {
 	return ok && strings.TrimSpace(expr) != ""
 }
 
+// RefreshRetryGroupPrice keeps a tiered quote frozen across same-group retries.
+// A new serving group needs its own quote before any upstream work starts.
+func RefreshRetryGroupPrice(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	previousGroup := info.UsingGroup
+	ratio := HandleGroupRatio(c, info)
+	snapshot := info.TieredBillingSnapshot
+	if snapshot == nil {
+		info.PriceData.GroupRatioInfo = ratio
+		return nil
+	}
+	if info.UsingGroup == previousGroup {
+		return nil
+	}
+
+	meta := &types.TokenCountMeta{MaxTokens: snapshot.EstimatedCompletionTokens}
+	price, err := modelPriceHelperTiered(c, info, snapshot.EstimatedPromptTokens, meta, ratio)
+	if err != nil {
+		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithSkipRetry())
+	}
+	if price.FreeModel {
+		return nil
+	}
+	if info.Billing == nil {
+		// An initially free group skipped creation of the billing session.
+		return service.PreConsumeBilling(c, price.QuotaToPreConsume, info)
+	}
+	if info.BillingSource == service.BillingSourceWallet && price.QuotaToPreConsume > info.UserQuota {
+		return types.NewErrorWithStatusCode(fmt.Errorf("insufficient quota for retry group"), types.ErrorCodeInsufficientUserQuota, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+	}
+	// Reserve only tops up the existing hold. Settlement returns any excess.
+	if err := info.Billing.Reserve(price.QuotaToPreConsume); err != nil {
+		if apiErr, ok := err.(*types.NewAPIError); ok {
+			return apiErr
+		}
+		return types.NewError(err, types.ErrorCodePreConsumeTokenQuotaFailed, types.ErrOptionWithSkipRetry())
+	}
+	return nil
+}
+
 func modelPriceHelperTiered(c *gin.Context, info *relaycommon.RelayInfo, promptTokens int, meta *types.TokenCountMeta, groupRatioInfo hosttypes.GroupRatioInfo) (hosttypes.PriceData, error) {
-	exprStr, ok := billing_setting.GetBillingExpr(info.OriginModelName)
+	exprStr, ok := billing_setting.GetBillingExprForGroup(info.OriginModelName, info.UsingGroup)
 	if !ok {
 		return hosttypes.PriceData{}, fmt.Errorf("model %s is configured as tiered_expr but has no billing expression", info.OriginModelName)
 	}

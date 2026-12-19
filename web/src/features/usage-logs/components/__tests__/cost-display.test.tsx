@@ -39,6 +39,13 @@ const domGlobals = [
   'getComputedStyle',
 ] as const
 
+// Restore the original environment before server-rendered model cells load.
+const previousGlobals = new Map(
+  [...domGlobals, 'IS_REACT_ACT_ENVIRONMENT'].map(
+    (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const
+  )
+)
+
 for (const key of domGlobals) {
   Object.defineProperty(globalThis, key, {
     configurable: true,
@@ -107,6 +114,10 @@ function normalizedText(value: string | null): string {
 describe('log cost display', () => {
   after(() => {
     domWindow.close()
+    for (const [key, descriptor] of previousGlobals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else Reflect.deleteProperty(globalThis, key)
+    }
   })
 
   test('keeps the regular cost visible and adds an accessible surcharge marker', async () => {

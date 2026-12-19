@@ -1,11 +1,83 @@
 package openai
 
 import (
+	"time"
+
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/relaykit/relayconvert"
+	"github.com/tidwall/gjson"
 )
+
+// Give the provider one stream timeout to report final usage after a
+// disconnect. Unlike the idle timer, this deadline cannot be renewed by SSE.
+func usageDrainOption() helper.StreamScannerOption {
+	return helper.WithUsageDrain(time.Duration(constant.StreamingTimeout) * time.Second)
+}
+
+func hasReportedTokens(input, output int) bool {
+	return input >= 0 && output >= 0 && (input > 0 || output > 0)
+}
+
+// Ignore initial and intermediate usage snapshots. Incomplete responses can
+// carry actual token counts, but do not confirm an accelerated service tier.
+func terminalResponsesUsage(event *dto.ResponsesStreamResponse, data string) *dto.Usage {
+	switch event.Type {
+	case "response.completed", "response.done", "response.incomplete", "response.cancelled", "response.canceled":
+	default:
+		return nil
+	}
+	resp := event.Response
+	if resp == nil || resp.Usage == nil || !hasReportedTokens(resp.Usage.InputTokens, resp.Usage.OutputTokens) {
+		return nil
+	}
+	if resp.Error != nil || gjson.Get(data, "error").Type != gjson.Null {
+		return nil
+	}
+	switch gjson.Get(data, "response.status").Str {
+	case "", "completed", "incomplete", "cancelled", "canceled":
+		return resp.Usage
+	}
+	return nil
+}
+
+func terminalChatUsage(chunk *dto.ChatCompletionsStreamResponse) *dto.Usage {
+	if chunk == nil || chunk.Usage == nil || !hasReportedTokens(chunk.Usage.PromptTokens, chunk.Usage.CompletionTokens) {
+		return nil
+	}
+	if len(chunk.Choices) == 0 || chunk.IsFinished() {
+		return chunk.Usage
+	}
+	return nil
+}
+
+func disconnectedResponsesUsage(info *relaycommon.RelayInfo, reported *dto.Usage) *dto.Usage {
+	if reported == nil {
+		return disconnectedUsage(info, nil)
+	}
+	usage := relayconvert.UsageFromResponsesUsage(reported)
+	usage.CompletionTokenDetails.ReasoningTokens = reported.ReasoningTokens()
+	return disconnectedUsage(info, usage)
+}
+
+// Keep the original request's billing session. Never turn partial text or the
+// prompt estimate into a charge when the provider did not report final usage.
+func disconnectedUsage(info *relaycommon.RelayInfo, usage *dto.Usage) *dto.Usage {
+	status := info.StreamStatus
+	if usage == nil {
+		status.DisconnectUsage = relaycommon.DisconnectUsageMissing
+		info.UpstreamServiceTier = ""
+		return &dto.Usage{}
+	}
+	status.DisconnectUsage = relaycommon.DisconnectUsageReported
+	if status.HasErrors() || (!status.IsNormalEnd() && status.EndReason != relaycommon.StreamEndReasonClientGone) {
+		info.UpstreamServiceTier = ""
+	}
+	return usage
+}
 
 func applyUsagePostProcessing(info *relaycommon.RelayInfo, usage *dto.Usage, responseBody []byte) {
 	if info == nil || usage == nil {

@@ -83,6 +83,15 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 	if relayInfo.ReasoningEffort != "" {
 		other["reasoning_effort"] = relayInfo.ReasoningEffort
 	}
+	if tier := relaycommon.NormalizeServiceTier(relayInfo.RequestedServiceTier); tier != "" {
+		other["requested_service_tier"] = tier
+	}
+	if tier := relaycommon.NormalizeServiceTier(relayInfo.ForwardedServiceTier); tier != "" {
+		other["forwarded_service_tier"] = tier
+	}
+	if tier := relaycommon.NormalizeServiceTier(relayInfo.UpstreamServiceTier); tier != "" {
+		other["upstream_service_tier"] = tier
+	}
 	if relayInfo.IsModelMapped {
 		other["is_model_mapped"] = true
 		other["upstream_model_name"] = relayInfo.UpstreamModelName
@@ -138,6 +147,9 @@ func appendStreamStatus(relayInfo *relaycommon.RelayInfo, other map[string]inter
 		"status":                  status,
 		"end_reason":              string(ss.EndReason),
 		"received_response_count": relayInfo.ReceivedResponseCount,
+	}
+	if ss.DisconnectUsage != "" {
+		streamInfo["disconnect_usage"] = ss.DisconnectUsage
 	}
 	if ss.EndError != nil {
 		streamInfo["end_error"] = ss.EndError.Error()
@@ -314,8 +326,18 @@ func InjectTieredBillingInfo(other map[string]interface{}, relayInfo *relaycommo
 		return
 	}
 	other["billing_mode"] = "tiered_expr"
-	other["expr_b64"] = base64.StdEncoding.EncodeToString([]byte(snap.ExprString))
+	expr := snap.ExprString
 	if result != nil {
 		other["matched_tier"] = result.MatchedTier
+		if result.ServiceTierExpr != "" {
+			expr = result.ServiceTierExpr
+		}
+		if result.BilledServiceTier != "" {
+			other["billed_service_tier"] = result.BilledServiceTier
+		}
+		if result.CacheWriteTokens12h > 0 {
+			other["cache_write_tokens_12h"] = result.CacheWriteTokens12h
+		}
 	}
+	other["expr_b64"] = base64.StdEncoding.EncodeToString([]byte(expr))
 }

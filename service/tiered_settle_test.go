@@ -87,6 +87,20 @@ func TestTryTieredSettleUsesFrozenRequestInput(t *testing.T) {
 	}
 }
 
+func TestTieredAutoRetryFallbackCapsPreviousGroupHold(t *testing.T) {
+	info := &relaycommon.RelayInfo{
+		TokenGroup: "auto", UsingGroup: "lower", FinalPreConsumedQuota: 321,
+		TieredBillingSnapshot: &billingexpr.BillingSnapshot{
+			BillingMode: "tiered_expr", ExprString: "bad price", ExprHash: billingexpr.ExprHashString("bad price"),
+			GroupRatio: 1, EstimatedQuotaAfterGroup: 123,
+		},
+	}
+	ok, quota, result := TryTieredSettle(info, billingexpr.TokenParams{P: 100})
+	require.True(t, ok)
+	assert.Nil(t, result)
+	assert.Equal(t, 123, quota)
+}
+
 func TestTryTieredSettleFallsBackToFrozenPreConsumeOnExprError(t *testing.T) {
 	relayInfo := &relaycommon.RelayInfo{
 		FinalPreConsumedQuota: 321,

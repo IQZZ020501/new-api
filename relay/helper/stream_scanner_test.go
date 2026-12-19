@@ -213,6 +213,34 @@ func TestStreamScannerHandler_DataWithExtraSpaces(t *testing.T) {
 	assert.Equal(t, "{\"trimmed\":true}", got)
 }
 
+func TestStreamScannerHandler_UsageDrainClosesStalledBody(t *testing.T) {
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	c, resp, info := setupStreamTest(t, reader)
+	resp.Body = reader
+	info.DisablePing = true
+	ctx, cancel := context.WithCancel(c.Request.Context())
+	defer cancel()
+	c.Request = c.Request.WithContext(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		StreamScannerHandler(c, resp, info, func(data string, sr *StreamResult) {
+			cancel()
+		}, WithUsageDrain(10*time.Millisecond))
+	}()
+	_, err := io.WriteString(writer, "data: first\n\n")
+	require.NoError(t, err)
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("stream did not release the upstream body after the usage deadline")
+	}
+	assert.Equal(t, relaycommon.StreamEndReasonClientGone, info.StreamStatus.EndReason)
+	_, err = io.WriteString(writer, "data: late\n")
+	require.ErrorIs(t, err, io.ErrClosedPipe)
+}
+
 // TestStreamScannerHandler_ClientCancelAbortsUpstreamAndReturns pins the
 // disconnect contract: when the client goes away, the handler must return
 // promptly (all goroutines joined, so the gin.Context can never leak into a

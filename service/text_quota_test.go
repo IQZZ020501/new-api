@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"math"
 	"net/http/httptest"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
@@ -21,6 +23,70 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestPostTextDisconnectSettlement(t *testing.T) {
+	const balance = 1000000
+	const reserved = 1800
+	for _, tc := range []struct {
+		name, expr, tier, result string
+		tokens, want             int
+	}{
+		{"group price", cacheExpr, "default", "reported", 1000, 715},
+		{"confirmed fast", flatExpr, "priority", "reported", 1000, 2600},
+		{"missing usage skips fixed expression", `tier("minimum", 1000)`, "", "missing", 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			seedUser(t, 1, balance)
+			seedToken(t, 2, 1, "test-stream", balance)
+			seedChannel(t, 3)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			c.Request = httptest.NewRequest("POST", "/v1/responses", nil).WithContext(ctx)
+			c.Set(common.UpstreamRequestIdKey, "provider-stream")
+			info := makeRelayInfo(tc.expr, 1.3, 2000, 0)
+			info.ChannelMeta = &relaycommon.ChannelMeta{ChannelId: 3}
+			info.UserId, info.TokenId, info.TokenKey = 1, 2, "test-stream"
+			info.UserQuota = balance
+			info.UsingGroup = "OpenAI"
+			info.PriceData.GroupRatioInfo.GroupRatio = 1.3
+			info.IsStream = true
+			info.StartTime = time.Now()
+			info.OriginModelName = "gpt-6.2-sol"
+			info.TieredBillingSnapshot.ModelName = info.OriginModelName
+			info.RequestedServiceTier, info.ForwardedServiceTier = "priority", "priority"
+			wallet := &WalletFunding{userId: info.UserId}
+			require.NoError(t, wallet.PreConsume(reserved))
+			require.NoError(t, model.DecreaseTokenQuota(info.TokenId, info.TokenKey, reserved))
+			info.Billing = &BillingSession{relayInfo: info, funding: wallet, preConsumedQuota: reserved, tokenConsumed: reserved}
+			info.FinalPreConsumedQuota = reserved
+			cancel()
+			info.StreamStatus = relaycommon.NewStreamStatus()
+			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, ctx.Err())
+			info.StreamStatus.DisconnectUsage = tc.result
+			info.UpstreamServiceTier = tc.tier
+			usage := &dto.Usage{PromptTokens: tc.tokens, TotalTokens: tc.tokens}
+			if tc.expr == cacheExpr {
+				usage.PromptTokensDetails.CachedTokens = 500
+			}
+			PostTextConsumeQuota(c, info, usage, nil)
+
+			assert.False(t, info.Billing.NeedsRefund())
+			var user model.User
+			require.NoError(t, model.DB.First(&user, 1).Error)
+			assert.Equal(t, balance-tc.want, user.Quota)
+			assert.Equal(t, tc.want, user.UsedQuota)
+			assert.Equal(t, balance-tc.want, getTokenRemainQuota(t, info.TokenId))
+			var logs []model.Log
+			require.NoError(t, model.LOG_DB.Where("upstream_request_id = ?", "provider-stream").Find(&logs).Error)
+			require.Len(t, logs, 1)
+			assert.Equal(t, tc.want, logs[0].Quota)
+			assert.Contains(t, logs[0].Other, `"end_reason":"client_gone"`)
+			assert.Contains(t, logs[0].Other, `"disconnect_usage":"`+tc.result+`"`)
+		})
+	}
+}
 
 func TestTextLogMetricsRecordGenerationTimeAndReasoningWithoutAddingToOutput(t *testing.T) {
 	start := time.Unix(100, 0)

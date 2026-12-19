@@ -18,9 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { StatusBadgeProps } from '@/components/status-badge'
 import {
-  BILLING_PRICING_VARS,
   normalizeTierLabel,
   parseTiersFromExpr,
+  pricingFieldsForTiers,
   type ParsedTier,
 } from '@/features/pricing/lib/billing-expr'
 
@@ -214,23 +214,77 @@ export function getResponseTimeColor(
 /**
  * Format model name with mapping indicator
  */
-export function formatModelName(log: UsageLog): {
+export function formatModelName(
+  log: UsageLog,
+  other = parseLogOther(log.other)
+): {
   name: string
   isMapped: boolean
   actualModel?: string
 } {
-  const other = parseLogOther(log.other)
   const isMapped = !!(
     other?.is_model_mapped &&
     other?.upstream_model_name &&
     other.upstream_model_name !== ''
   )
 
+  const billed = other?.billed_service_tier
+  const speed = billed === 'priority' ? 'fast' : billed
+  let name = log.model_name
+  if (name && (speed === 'fast' || speed === 'ultrafast')) {
+    name = `${name.replace(/-(?:ultra)?fast$/i, '')}-${speed}`
+  }
+
   return {
-    name: log.model_name,
+    name,
     isMapped,
     actualModel: isMapped ? other.upstream_model_name : undefined,
   }
+}
+
+export function serviceTierLabel(
+  tier: string | undefined,
+  t: (key: string) => string
+): string | null {
+  switch (tier) {
+    case 'priority':
+    case 'fast':
+      return 'Fast'
+    case 'ultrafast':
+      return 'Ultrafast'
+    case 'default':
+      return t('Standard')
+    case 'auto':
+      return t('Auto')
+    case 'flex':
+      return 'Flex'
+    case 'scale':
+      return 'Scale'
+    default:
+      return tier ? t('Unknown') : null
+  }
+}
+
+export function serviceTierSummary(
+  other: LogOtherData | null,
+  t: (key: string) => string
+): string | null {
+  if (!other) return null
+  const requested = other.requested_service_tier
+  const forwarded = other.forwarded_service_tier
+  const upstream = other.upstream_service_tier
+  const accelerated = [requested, forwarded, upstream].find(
+    (tier) => tier === 'priority' || tier === 'fast' || tier === 'ultrafast'
+  )
+  if (!accelerated) return null
+  const speed = serviceTierLabel(accelerated, t)
+  if (requested === accelerated && !forwarded) {
+    return `${speed} → ${t('Not forwarded')}`
+  }
+  const result = serviceTierLabel(upstream, t) ?? t('Not returned')
+  if (speed !== result) return `${speed} → ${result}`
+  if (speed === serviceTierLabel(other.billed_service_tier, t)) return null
+  return `${t('Upstream Response')} · ${result}`
 }
 
 /**
@@ -294,6 +348,19 @@ export interface TieredBillingSummary {
   priceEntries: Array<{ field: string; shortLabel: string; price: number }>
 }
 
+export function cacheWriteTotal(
+  other: LogOtherData | null | undefined
+): number {
+  if (!other) return 0
+  const legacySplit =
+    (other.cache_creation_tokens_5m || 0) +
+    (other.cache_creation_tokens_1h || 0)
+  return (
+    other.cache_write_tokens ??
+    (legacySplit || other.cache_creation_tokens || 0)
+  )
+}
+
 /**
  * Whether the request payload reports any cache-related token usage. Used to
  * suppress cache pricing rows from the tiered breakdown when the request did
@@ -302,13 +369,7 @@ export interface TieredBillingSummary {
 export function hasAnyCacheTokens(
   other: LogOtherData | null | undefined
 ): boolean {
-  if (!other) return false
-  return (
-    (other.cache_tokens || 0) > 0 ||
-    (other.cache_creation_tokens || 0) > 0 ||
-    (other.cache_creation_tokens_5m || 0) > 0 ||
-    (other.cache_creation_tokens_1h || 0) > 0
-  )
+  return (other?.cache_tokens || 0) > 0 || cacheWriteTotal(other) > 0
 }
 
 export function getTieredBillingSummary(
@@ -324,7 +385,7 @@ export function getTieredBillingSummary(
   const cacheTokensPresent = hasAnyCacheTokens(other)
 
   const priceEntries: TieredBillingSummary['priceEntries'] = []
-  for (const v of BILLING_PRICING_VARS) {
+  for (const v of pricingFieldsForTiers(tiers)) {
     if (!v.field) continue
     if (v.group === 'cache' && !cacheTokensPresent) continue
     const raw = tier[v.field as keyof ParsedTier]

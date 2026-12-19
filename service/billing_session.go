@@ -280,8 +280,8 @@ func (s *BillingSession) reserveToken(delta int) error {
 
 // shouldTrust 统一信任额度检查，适用于钱包和订阅。
 func (s *BillingSession) shouldTrust(c *gin.Context) bool {
-	// 异步任务（ForcePreConsume=true）必须预扣全额，不允许信任旁路
-	if s.relayInfo.ForcePreConsume {
+	// 动态计费的加速请求可能在渠道过滤后补充预扣，须保留令牌额度检查。
+	if s.relayInfo.ForcePreConsume || (s.relayInfo.TieredBillingSnapshot != nil && requestsSpeed(s.relayInfo)) {
 		return false
 	}
 

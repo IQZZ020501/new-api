@@ -67,7 +67,7 @@ sequenceDiagram
 1. `helper.GetAndValidateRequest` 根据 Relay 格式解析并校验 DTO。
 2. `relaycommon.GenRelayInfo` 把请求、用户、令牌和渠道上下文汇总为 `RelayInfo`。
 3. 按配置执行敏感词检查并估算输入 token。
-4. `helper.ModelPriceHelper` 计算价格和预扣额度，同时冻结动态计费所需快照。
+4. `helper.ModelPriceHelper` 按服务端选定的实际分组查找单价，计算预扣额度并冻结表达式和分组倍率。组内重试沿用快照，自动跨组重试先更新快照，必要时补足预扣，结算时退还多余预留。
 5. 非免费模型通过 `service.PreConsumeBilling` 创建统一 `BillingSession`，从钱包或订阅预扣，并同步扣减令牌额度。
 
 请求在任何后续步骤失败时，延迟清理逻辑会调用计费会话退款；符合配置的违规错误可改为收取违规费用。
@@ -103,7 +103,13 @@ OpenAI 兼容渠道可以复用 OpenAI 适配器。只有协议或认证确实�
 
 结算完成后记录用户、令牌、渠道、模型、分组、token 明细、计费模式、命中档位和请求耗时。流式请求还会记录结束原因、结束错误、已接收响应数和处理过程中收集的错误，供管理员在使用日志详情中诊断客户端断开、超时或上游读取失败。动态表达式的详细语义见 [Billing Expression System](../../pkg/billingexpr/expr.md)。
 
+OpenAI 文本 Responses、Chat Completions 及两者互转的流式请求在客户端断开后停止下行写入，继续读取原上游连接以获取最终用量。自断开起最多等待 `STREAMING_TIMEOUT` 秒（默认 300 秒），数据和心跳均不能延长此期限。原有空闲超时及上游请求超时仍可提前结束连接。等待期间上游可能继续生成并计费。
+
+收到有效的 Responses 终态用量或 Chat 独立用量块即可提前结束。Chat 结束块若带有用量，后续独立用量块优先。原请求等待扫描和处理结束，再进入一次结算。超时或流结束仍缺用量时，记录 `disconnect_usage=missing` 并按请求 ID 对账。其他流式适配器默认在断开时立即关闭上游。
+
 文本消费日志在 `other` 中记录生成时长 `generation_ms`，流式请求从首个响应开始计时。上游返回有效的正数思考量时写入 `reasoning_tokens`，兼容 Chat Completions 与 Responses 的输出明细。两项均用于展示，不参与额度结算。
+
+OpenAI Chat Completions、Responses 及 Chat 转 Responses 路径在 `other` 中分别记录 `requested_service_tier`（申请）、`forwarded_service_tier`（过滤和参数覆盖后）、`upstream_service_tier`（上游确认）和 `billed_service_tier`（结算）。未知或缺失的字段省略。每次重试保留申请档并重置渠道结果。普通响应只从成功响应的顶层取值，流式 Responses 只采信完成事件，流式 Chat 只采信结束或独立用量块。推理强度 `ultra` 与速度无关。渠道透传权限维持原设置，计费条件见 [OpenAI 速度档](billing-and-data.md#openai-速度档)。
 
 ## 新增渠道检查表
 

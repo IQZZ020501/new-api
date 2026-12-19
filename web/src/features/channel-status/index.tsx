@@ -53,7 +53,7 @@ export function ChannelStatus() {
             </h1>
             <p className='text-muted-foreground mt-3 max-w-xl text-[15px] leading-relaxed sm:text-[17px]'>
               {t(
-                'Based on channel tests and actual requests. Updates every 30 minutes.'
+                'Based on actual requests over the last 24 hours. Updates every 30 minutes.'
               )}
             </p>
             <div className='mt-6 flex flex-wrap items-center justify-center gap-3'>

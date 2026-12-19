@@ -25,6 +25,14 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	cr := float64(usage.PromptTokensDetails.CachedTokens)
 	cc5m := float64(usage.PromptTokensDetails.CacheCreationTokensTotal())
 	cc1h := float64(0)
+	var cc12h float64
+	if detail := usage.PromptTokensDetails.CacheWriteTokensDetails; usedVars["cc12h"] && !isClaudeUsageSemantic && detail != nil {
+		total := usage.PromptTokensDetails.CacheWriteTokens
+		if detail.TTL12hTokens > 0 && detail.TTL12hTokens <= total && detail.TTL30mTokens == total-detail.TTL12hTokens {
+			cc12h = float64(detail.TTL12hTokens)
+			cc5m -= cc12h
+		}
+	}
 
 	if usage.UsageSemantic == "anthropic" {
 		// Upstreams may report the cache-write total without a full 5m/1h
@@ -58,6 +66,7 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 		if usedVars["cc"] {
 			p -= cc5m
 		}
+		p -= cc12h
 		if usedVars["cc1h"] {
 			p -= cc1h
 		}
@@ -85,16 +94,17 @@ func BuildTieredTokenParams(usage *dto.Usage, isClaudeUsageSemantic bool, usedVa
 	}
 
 	return billingexpr.TokenParams{
-		P:    p,
-		C:    c,
-		Len:  inputLen,
-		CR:   cr,
-		CC:   cc5m,
-		CC1h: cc1h,
-		Img:  img,
-		ImgO: imgO,
-		AI:   ai,
-		AO:   ao,
+		P:     p,
+		C:     c,
+		Len:   inputLen,
+		CR:    cr,
+		CC:    cc5m,
+		CC1h:  cc1h,
+		CC12h: cc12h,
+		Img:   img,
+		ImgO:  imgO,
+		AI:    ai,
+		AO:    ao,
 	}
 }
 
@@ -113,10 +123,20 @@ func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenP
 		requestInput = *relayInfo.BillingRequestInput
 	}
 
+	tier, expr := serviceTierPrice(relayInfo, relayInfo.UpstreamServiceTier, params.Len)
+	if expr != "" {
+		selected := *snap
+		selected.ExprString = expr
+		selected.ExprHash = billingexpr.ExprHashString(expr)
+		selected.ExprVersion = billingexpr.ExprVersion(expr)
+		snap = &selected
+	}
 	tr, err := billingexpr.ComputeTieredQuotaWithRequest(snap, params, requestInput)
 	if err != nil {
 		quota = relayInfo.FinalPreConsumedQuota
-		if quota <= 0 {
+		// A faster tier or a previous auto group may have reserved more than
+		// the current quote. A failed calculation cannot justify the excess.
+		if quota <= 0 || ((requestsSpeed(relayInfo) || relayInfo.TokenGroup == "auto") && quota > snap.EstimatedQuotaAfterGroup) {
 			quota = snap.EstimatedQuotaAfterGroup
 		}
 		return true, quota, nil
@@ -126,6 +146,11 @@ func TryTieredSettle(relayInfo *relaycommon.RelayInfo, params billingexpr.TokenP
 	// consume log records it under admin_info, regardless of which caller
 	// (text, audio, WSS) consumes the returned quota. First non-nil wins.
 	noteQuotaClamp(relayInfo, tr.Clamp)
+	if relayInfo.RequestedServiceTier != "" || relayInfo.ForwardedServiceTier != "" || relayInfo.UpstreamServiceTier != "" {
+		tr.BilledServiceTier = tier
+		tr.ServiceTierExpr = expr
+	}
+	tr.CacheWriteTokens12h = params.CC12h
 
 	return true, tr.ActualQuotaAfterGroup, &tr
 }

@@ -138,9 +138,29 @@ export const BILLING_VARS: BillingVar[] = [
 ]
 
 /** Vars that have real price fields (excludes condition-only vars like `len`) */
-export const BILLING_PRICING_VARS: BillingVar[] = BILLING_VARS.filter(
-  (v) => !v.isConditionOnly
-)
+export const BILLING_PRICING_VARS: BillingVar[] = [
+  ...BILLING_VARS.filter((v) => !v.isConditionOnly),
+  // Service-tier snapshots carry a separate OpenAI cache-write rate. Keep
+  // this display field out of the standard pricing editor's Claude controls.
+  {
+    key: 'cc12h',
+    field: 'cacheCreate12hPrice',
+    tierField: null,
+    label: 'Cache Write (12h)',
+    shortLabel: 'Cache Write (12h)',
+    side: 'input',
+    group: 'cache',
+  },
+]
+
+export function pricingFieldsForTiers(tiers: ParsedTier[]): BillingVar[] {
+  if (!tiers.some((tier) => Number(tier.cacheCreate12hPrice) > 0)) {
+    return BILLING_PRICING_VARS
+  }
+  return BILLING_PRICING_VARS.map((v) =>
+    v.key === 'cc' ? { ...v, shortLabel: 'Cache Write (30m)' } : v
+  )
+}
 
 /** Vars valid in tier conditions (`p`, `c`, `len`) */
 export const BILLING_CONDITION_VARS: string[] = BILLING_VARS.filter(

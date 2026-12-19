@@ -392,6 +392,11 @@ func ChatCompletionsRequestToResponsesRequest(req *dto.GeneralOpenAIRequest) (*d
 	if req.MaxTokens != nil || req.MaxCompletionTokens != nil {
 		out.MaxOutputTokens = lo.ToPtr(maxOutputTokens)
 	}
+	if len(req.ServiceTier) > 0 {
+		if err := kitutil.Unmarshal(req.ServiceTier, &out.ServiceTier); err != nil {
+			return nil, errors.New("service_tier must be a string")
+		}
+	}
 
 	if req.ReasoningEffort != "" {
 		out.Reasoning = &dto.Reasoning{
