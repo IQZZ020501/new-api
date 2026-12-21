@@ -96,6 +96,31 @@ function isPositiveFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0
 }
 
+/**
+ * Format a request payload byte size into a compact human-readable label
+ * (e.g. "512 B", "42.8 KB", "186 KB", "1.35 MB"). Returns null when unavailable.
+ */
+export function formatRequestBodySize(
+  bytes: number | null | undefined
+): string | null {
+  if (!isPositiveFiniteNumber(bytes)) return null
+  if (bytes < 1024) {
+    return `${Math.round(bytes)} B`
+  }
+  const kb = bytes / 1024
+  if (kb < 1024) {
+    return kb >= 100 ? `${kb.toFixed(0)} KB` : `${kb.toFixed(1)} KB`
+  }
+  const mb = kb / 1024
+  if (mb < 1024) {
+    if (mb >= 100) return `${mb.toFixed(0)} MB`
+    if (mb >= 10) return `${mb.toFixed(1)} MB`
+    return `${mb.toFixed(2)} MB`
+  }
+  const gb = mb / 1024
+  return `${gb.toFixed(2)} GB`
+}
+
 function hasLegacySearchSurcharge(
   enabled: boolean | undefined,
   count: number | undefined,

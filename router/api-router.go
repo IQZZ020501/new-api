@@ -294,6 +294,21 @@ func SetApiRouter(router *gin.Engine) {
 			systemInfoRoute.DELETE("/instances/:node_name", controller.DeleteStaleSystemInstance)
 		}
 
+		operationsRoute := apiRouter.Group("/operations")
+		{
+			// Financial / procurement analytics are strictly Root-only.
+			operationsRoute.GET("/overview", middleware.RootAuth(), controller.GetOperationsOverview)
+			operationsRoute.GET("/channel-profit", middleware.RootAuth(), controller.GetOperationsChannelProfit)
+			operationsRoute.GET("/cost-config", middleware.RootAuth(), controller.GetOperationsCostConfig)
+			operationsRoute.PUT("/cost-config", middleware.RootAuth(), controller.UpdateOperationsCostConfig)
+			operationsRoute.POST("/refund/preview", middleware.RootAuth(), controller.PreviewOperationsBatchRefund)
+			operationsRoute.POST("/refund/execute", middleware.RootAuth(), controller.ExecuteOperationsBatchRefund)
+			operationsRoute.GET("/refund/history", middleware.RootAuth(), controller.ListOperationsRefundHistory)
+			// Operational diagnostics are accessible to Admin and Root.
+			operationsRoute.GET("/anomalies", middleware.AdminAuth(), controller.GetOperationsAnomalies)
+			operationsRoute.GET("/speed-analysis", middleware.AdminAuth(), controller.GetOperationsSpeedAnalysis)
+		}
+
 		dataRoute := apiRouter.Group("/data")
 		dataRoute.GET("/", middleware.AdminAuth(), controller.GetAllQuotaDates)
 		dataRoute.GET("/users", middleware.AdminAuth(), controller.GetQuotaDatesByUser)

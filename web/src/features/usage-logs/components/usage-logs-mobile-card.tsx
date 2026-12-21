@@ -40,7 +40,11 @@ import { cn } from '@/lib/utils'
 
 import { LOG_TYPE_ENUM } from '../constants'
 import type { UsageLog } from '../data/schema'
-import { cacheWriteTotal, parseLogOther } from '../lib/format'
+import {
+  cacheWriteTotal,
+  formatRequestBodySize,
+  parseLogOther,
+} from '../lib/format'
 import {
   getLogTypeConfig,
   isDisplayableLogType,
@@ -187,26 +191,41 @@ function MobileLogTimeStatus({
   )
 }
 
-/** Mobile-only Tokens block: always show cache ↓/↑ when present (no label). */
+/** Mobile-only Tokens block: show cache ↓/↑ and request size when present. */
 function MobileTokensField({ log }: { log: UsageLog }) {
   const { t } = useTranslation()
 
   if (!isDisplayableLogType(log.type)) return null
 
+  const other = parseLogOther(log.other)
+  const requestSizeLabel = formatRequestBodySize(other?.request_body_size)
   const promptTokens = log.prompt_tokens || 0
   const completionTokens = log.completion_tokens || 0
+
   if (promptTokens === 0 && completionTokens === 0) {
     return (
       <div className='bg-muted/20 min-w-0 rounded-md px-2 py-1.5'>
-        <span className='text-muted-foreground text-xs'>-</span>
+        {requestSizeLabel ? (
+          <span
+            className='text-muted-foreground font-mono text-xs tabular-nums'
+            title={t('Request size: {{size}} ({{bytes}} B)', {
+              size: requestSizeLabel,
+              bytes: other?.request_body_size?.toLocaleString(),
+            })}
+          >
+            {requestSizeLabel}
+          </span>
+        ) : (
+          <span className='text-muted-foreground text-xs'>-</span>
+        )}
       </div>
     )
   }
 
-  const other = parseLogOther(log.other)
   const cacheReadTokens = other?.cache_tokens || 0
   const cacheWriteTokens = cacheWriteTotal(other)
   const showCache = cacheReadTokens > 0 || cacheWriteTokens > 0
+  const showMeta = showCache || Boolean(requestSizeLabel)
 
   return (
     <div className='bg-muted/20 min-w-0 rounded-md px-2 py-1.5'>
@@ -214,8 +233,8 @@ function MobileTokensField({ log }: { log: UsageLog }) {
         <span className='font-mono text-xs font-medium tabular-nums'>
           {promptTokens.toLocaleString()} / {completionTokens.toLocaleString()}
         </span>
-        {showCache ? (
-          <div className='text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-none'>
+        {showMeta ? (
+          <div className='text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-none tabular-nums'>
             {cacheReadTokens > 0 && (
               <span>
                 {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
@@ -223,6 +242,18 @@ function MobileTokensField({ log }: { log: UsageLog }) {
             )}
             {cacheWriteTokens > 0 && (
               <span>↑ {cacheWriteTokens.toLocaleString()}</span>
+            )}
+            {showCache && requestSizeLabel && <span aria-hidden='true'>·</span>}
+            {requestSizeLabel && (
+              <span
+                className='font-mono'
+                title={t('Request size: {{size}} ({{bytes}} B)', {
+                  size: requestSizeLabel,
+                  bytes: other?.request_body_size?.toLocaleString(),
+                })}
+              >
+                {requestSizeLabel}
+              </span>
             )}
           </div>
         ) : (

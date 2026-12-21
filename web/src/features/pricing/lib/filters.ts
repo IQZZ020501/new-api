@@ -115,6 +115,15 @@ export function sortModels(
   const sorted = [...models]
 
   switch (sortBy) {
+    case SORT_OPTIONS.NEWEST:
+      sorted.sort((a, b) => {
+        const timeDiff = (b.created_time || 0) - (a.created_time || 0)
+        if (timeDiff !== 0) return timeDiff
+        const idDiff = (b.meta_id || 0) - (a.meta_id || 0)
+        if (idDiff !== 0) return idDiff
+        return (a.model_name || '').localeCompare(b.model_name || '')
+      })
+      break
     case SORT_OPTIONS.NAME:
       sorted.sort((a, b) =>
         (a.model_name || '').localeCompare(b.model_name || '')

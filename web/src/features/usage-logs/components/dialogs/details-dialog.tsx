@@ -68,6 +68,7 @@ import {
   parseLogOther,
   cacheWriteTotal,
   formatModelName,
+  formatRequestBodySize,
   getParamOverrideActionLabel,
   parseAuditLine,
   decodeBillingExprB64,
@@ -556,6 +557,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
     other?.billing_mode === 'tiered_expr' &&
     !!other?.expr_b64
   const hasAudioTokens = other?.ws || other?.audio
+  const requestSizeLabel = formatRequestBodySize(other?.request_body_size)
   const showTiming = isTimingLogType(props.log.type)
   const showAdminIp =
     !!props.log.ip && (showTiming || (props.isAdmin && isTopup))
@@ -774,6 +776,14 @@ export function DetailsDialog(props: DetailsDialogProps) {
                   {props.log.ip}
                 </span>
               }
+              mono
+            />
+          )}
+
+          {requestSizeLabel && (
+            <DetailRow
+              label={t('Request Size')}
+              value={`${requestSizeLabel} (${other?.request_body_size?.toLocaleString()} B)`}
               mono
             />
           )}

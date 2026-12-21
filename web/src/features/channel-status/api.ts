@@ -20,6 +20,8 @@ import type { PerfModelSummary } from '@/features/performance-metrics/types'
 import { api } from '@/lib/api'
 
 export type ChannelStatusRow = {
+  meta_id?: number
+  created_time?: number
   model_name: string
   icon?: string
   enabled: boolean

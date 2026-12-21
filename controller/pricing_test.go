@@ -85,3 +85,55 @@ func TestGetPricingScopesGroupExpressionsWithoutChangingCachedPrices(t *testing.
 	assert.ElementsMatch(t, []string{"public", "internal"}, refreshed["shared"].Groups)
 	assert.Equal(t, `tier("base", p * 2)`, refreshed["shared"].Base)
 }
+
+func TestGetPricingSortsNewestModelsFirst(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	originalGroups := setting.UserUsableGroups2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalGroups))
+		model.InvalidatePricingCache()
+	})
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default"}`))
+	require.NoError(t, db.Create(&model.Channel{Id: 1, Status: common.ChannelStatusEnabled}).Error)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{ChannelId: 1, Model: "gpt-5.6-sol", Group: "default", Enabled: true},
+		{ChannelId: 1, Model: "gpt-6.3-astra", Group: "default", Enabled: true},
+		{ChannelId: 1, Model: "codex-auto-review", Group: "default", Enabled: true},
+		{ChannelId: 1, Model: "untracked-model", Group: "default", Enabled: true},
+	}).Error)
+	require.NoError(t, db.Create(&[]model.Model{
+		{Id: 10, ModelName: "gpt-5.6-sol", Status: 1, CreatedTime: 1700000100},
+		{Id: 11, ModelName: "codex-auto-review", Status: 1, CreatedTime: 1700000200},
+		{Id: 12, ModelName: "gpt-6.3-astra", Status: 1, CreatedTime: 1700000200},
+	}).Error)
+	model.InvalidatePricingCache()
+
+	rec := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(rec)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/pricing", nil)
+	GetPricing(ctx)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var response struct {
+		Data []struct {
+			ModelName   string `json:"model_name"`
+			MetaID      int    `json:"meta_id"`
+			CreatedTime int64  `json:"created_time"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &response))
+	require.Len(t, response.Data, 4)
+	assert.Equal(t, []string{
+		"gpt-6.3-astra",
+		"codex-auto-review",
+		"gpt-5.6-sol",
+		"untracked-model",
+	}, []string{
+		response.Data[0].ModelName,
+		response.Data[1].ModelName,
+		response.Data[2].ModelName,
+		response.Data[3].ModelName,
+	})
+	assert.Equal(t, int64(1700000200), response.Data[0].CreatedTime)
+	assert.Equal(t, 12, response.Data[0].MetaID)
+}

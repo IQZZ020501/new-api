@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import {
   Activity,
   Box,
+  Coins,
   CreditCard,
   FileText,
   FlaskConical,
@@ -29,10 +30,13 @@ import {
   Radio,
   ServerCog,
   Settings,
+  ShieldAlert,
   Ticket,
+  TrendingUp,
   User,
   Users,
   Wallet,
+  Zap,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -41,16 +45,16 @@ import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 /**
- * Root navigation groups for the application sidebar.
+ * Role-filtered root navigation shared by the sidebar and command palette.
  *
  * These are shown when the URL does not match any nested sidebar view
  * registered in `layout/lib/sidebar-view-registry.ts`.
  */
 export function useSidebarData(): SidebarData {
   const { t } = useTranslation()
-  const userRole = useAuthStore((state) => state.auth.user?.role)
+  const userRole = useAuthStore((state) => state.auth.user?.role) ?? ROLE.GUEST
 
-  return {
+  const sidebar: SidebarData = {
     navGroups: [
       {
         id: 'chat',
@@ -92,17 +96,14 @@ export function useSidebarData(): SidebarData {
             url: '/usage-logs/common',
             icon: FileText,
           },
-          ...(userRole !== undefined && userRole >= ROLE.ADMIN
-            ? [
-                {
-                  title: t('Task Logs'),
-                  url: '/usage-logs/task',
-                  activeUrls: ['/usage-logs/drawing'],
-                  configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
-                  icon: ListTodo,
-                },
-              ]
-            : []),
+          {
+            title: t('Task Logs'),
+            url: '/usage-logs/task',
+            activeUrls: ['/usage-logs/drawing'],
+            configUrls: ['/usage-logs/drawing', '/usage-logs/task'],
+            icon: ListTodo,
+            requiredRole: ROLE.ADMIN,
+          },
         ],
       },
       {
@@ -164,6 +165,49 @@ export function useSidebarData(): SidebarData {
           },
         ],
       },
+      {
+        id: 'operations',
+        title: t('Operations Management'),
+        items: [
+          {
+            title: t('Business Overview'),
+            url: '/operations/overview',
+            icon: TrendingUp,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
+            title: t('Channel Profit'),
+            url: '/operations/profit',
+            icon: Coins,
+            requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
+            title: t('Anomaly Audit'),
+            url: '/operations/anomalies',
+            icon: ShieldAlert,
+            requiredRole: ROLE.ADMIN,
+          },
+          {
+            title: t('Speed Analysis'),
+            url: '/operations/speed',
+            icon: Zap,
+            requiredRole: ROLE.ADMIN,
+          },
+        ],
+      },
     ],
+  }
+
+  return {
+    navGroups: sidebar.navGroups
+      .filter((group) => group.id !== 'admin' || userRole >= ROLE.ADMIN)
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) =>
+            item.requiredRole === undefined || userRole >= item.requiredRole
+        ),
+      }))
+      .filter((group) => group.items.length > 0),
   }
 }

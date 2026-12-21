@@ -137,3 +137,50 @@ func TestChannelStatusRespectsCatalogAndChannelScope(t *testing.T) {
 	assert.False(t, admin[2].Enabled)
 	assert.Equal(t, "private", admin[3].ModelName)
 }
+
+func TestChannelStatusSortsNewestModelsFirst(t *testing.T) {
+	db := setupModelListControllerTestDB(t)
+	require.NoError(t, db.AutoMigrate(&model.PerfMetric{}, &model.Log{}))
+	originalGroups := setting.UserUsableGroups2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(originalGroups))
+		model.InvalidatePricingCache()
+	})
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default"}`))
+	require.NoError(t, db.Create(&model.Channel{Id: 1, Status: common.ChannelStatusEnabled}).Error)
+	require.NoError(t, db.Create(&[]model.Ability{
+		{Model: "gpt-5.6-sol", Group: "default", ChannelId: 1, Enabled: true},
+		{Model: "gpt-6.3-astra", Group: "default", ChannelId: 1, Enabled: true},
+		{Model: "codex-auto-review", Group: "default", ChannelId: 1, Enabled: true},
+	}).Error)
+	require.NoError(t, db.Create(&[]model.Model{
+		{Id: 1, ModelName: "codex-auto-review", Status: 1, CreatedTime: 1700000100},
+		{Id: 2, ModelName: "gpt-5.6-sol", Status: 1, CreatedTime: 1700000200},
+		{Id: 3, ModelName: "gpt-6.3-astra", Status: 1, CreatedTime: 1700000300},
+	}).Error)
+	model.InvalidatePricingCache()
+
+	rec := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(rec)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/channel-status", nil)
+	ctx.Set("role", common.RoleGuestUser)
+	GetChannelStatus(ctx)
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	var response struct {
+		Success bool `json:"success"`
+		Data    struct {
+			Models []channelModelStatus `json:"models"`
+		} `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &response))
+	require.True(t, response.Success)
+	require.Len(t, response.Data.Models, 3)
+	assert.Equal(t, []string{"gpt-6.3-astra", "gpt-5.6-sol", "codex-auto-review"}, []string{
+		response.Data.Models[0].ModelName,
+		response.Data.Models[1].ModelName,
+		response.Data.Models[2].ModelName,
+	})
+	assert.Equal(t, int64(1700000300), response.Data.Models[0].CreatedTime)
+	assert.Equal(t, 3, response.Data.Models[0].MetaID)
+}

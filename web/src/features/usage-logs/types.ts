@@ -161,6 +161,7 @@ export interface LogOtherData {
   login_method?: string
   user_agent?: string
   request_path?: string
+  request_body_size?: number
   request_conversion?: string[]
   ws?: boolean
   audio?: boolean

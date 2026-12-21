@@ -69,6 +69,28 @@ func appendRequestPath(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, other
 	}
 }
 
+// ResolveRequestBodySize returns the request payload size in bytes for logging.
+// It prefers the cached incoming request body size (available across pass-through,
+// converted, and error paths) and falls back to the marshaled upstream body size.
+func ResolveRequestBodySize(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) int64 {
+	if size := common.GetCachedRequestBodySize(ctx); size > 0 {
+		return size
+	}
+	if relayInfo != nil && relayInfo.UpstreamRequestBodySize > 0 {
+		return relayInfo.UpstreamRequestBodySize
+	}
+	return 0
+}
+
+func AppendRequestBodySize(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, other map[string]interface{}) {
+	if other == nil {
+		return
+	}
+	if size := ResolveRequestBodySize(ctx, relayInfo); size > 0 {
+		other["request_body_size"] = size
+	}
+}
+
 func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, modelRatio, groupRatio, completionRatio float64,
 	cacheTokens int, cacheRatio float64, modelPrice float64, userGroupRatio float64) map[string]interface{} {
 	other := make(map[string]interface{})
@@ -119,6 +141,7 @@ func GenerateTextOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, m
 
 	other["admin_info"] = adminInfo
 	appendRequestPath(ctx, relayInfo, other)
+	AppendRequestBodySize(ctx, relayInfo, other)
 	appendRequestConversionChain(relayInfo, other)
 	appendFinalRequestFormat(relayInfo, other)
 	appendBillingInfo(relayInfo, other)
@@ -305,12 +328,16 @@ func GenerateClaudeOtherInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 
 func GenerateMjOtherInfo(relayInfo *relaycommon.RelayInfo, priceData hosttypes.PriceData) map[string]interface{} {
 	other := make(map[string]interface{})
+	if relayInfo != nil && !relayInfo.StartTime.IsZero() {
+		other["admin_info"] = map[string]any{"task_submitted_at": relayInfo.StartTime.Unix()}
+	}
 	other["model_price"] = priceData.ModelPrice
 	other["group_ratio"] = priceData.GroupRatioInfo.GroupRatio
 	if priceData.GroupRatioInfo.HasSpecialRatio {
 		other["user_group_ratio"] = priceData.GroupRatioInfo.GroupSpecialRatio
 	}
 	appendRequestPath(nil, relayInfo, other)
+	AppendRequestBodySize(nil, relayInfo, other)
 	return other
 }
 

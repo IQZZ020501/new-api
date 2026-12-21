@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"sort"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,6 +14,8 @@ import (
 )
 
 type channelModelStatus struct {
+	MetaID            int                                  `json:"meta_id,omitempty"`
+	CreatedTime       int64                                `json:"created_time,omitempty"`
 	ModelName         string                               `json:"model_name"`
 	Icon              string                               `json:"icon,omitempty"`
 	Enabled           bool                                 `json:"enabled"`
@@ -80,12 +83,14 @@ func GetChannelStatus(c *gin.Context) {
 		vendorIcons[vendor.ID] = vendor.Icon
 	}
 	icons := make(map[string]string, len(catalog))
+	catalogByModel := make(map[string]model.Pricing, len(catalog))
 	for _, item := range catalog {
 		icon := item.Icon
 		if icon == "" {
 			icon = vendorIcons[item.VendorID]
 		}
 		icons[item.ModelName] = icon
+		catalogByModel[item.ModelName] = item
 	}
 
 	rows := make([]channelModelStatus, 0, len(counts))
@@ -95,7 +100,10 @@ func GetChannelStatus(c *gin.Context) {
 		if !admin && !visible {
 			continue
 		}
+		meta := catalogByModel[count.Model]
 		row := channelModelStatus{
+			MetaID:      meta.MetaID,
+			CreatedTime: meta.CreatedTime,
 			ModelName:   count.Model,
 			Icon:        icon,
 			Enabled:     count.Enabled > 0,
@@ -113,5 +121,14 @@ func GetChannelStatus(c *gin.Context) {
 		}
 		rows = append(rows, row)
 	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].CreatedTime != rows[j].CreatedTime {
+			return rows[i].CreatedTime > rows[j].CreatedTime
+		}
+		if rows[i].MetaID != rows[j].MetaID {
+			return rows[i].MetaID > rows[j].MetaID
+		}
+		return rows[i].ModelName < rows[j].ModelName
+	})
 	common.ApiSuccess(c, gin.H{"updated_at": now.Unix(), "cache_reset_at": reset, "models": rows})
 }

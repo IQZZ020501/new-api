@@ -195,4 +195,33 @@ describe('Channel status', () => {
     assert.match(html, /24 hours ago/)
     assert.match(html, /Now/)
   })
+  test('orders newer models first within the same health bucket while keeping failures first', () => {
+    const older: ChannelStatusRow = {
+      model_name: 'a-old',
+      enabled: true,
+      created_time: 100,
+      meta_id: 1,
+    }
+    const newer: ChannelStatusRow = {
+      model_name: 'z-new',
+      enabled: true,
+      created_time: 200,
+      meta_id: 2,
+    }
+    const sameTimeHigherId: ChannelStatusRow = {
+      model_name: 'm-newer-id',
+      enabled: true,
+      created_time: 200,
+      meta_id: 5,
+    }
+    const { visible } = filterModels(
+      [older, newer, active, sameTimeHigherId],
+      '',
+      'all'
+    )
+    assert.deepEqual(
+      visible.map((row) => row.model_name),
+      ['Alpha', 'm-newer-id', 'z-new', 'a-old']
+    )
+  })
 })

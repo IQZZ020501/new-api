@@ -29,6 +29,8 @@ export type PricingVendor = {
 
 export type PricingModel = {
   id: number
+  meta_id?: number
+  created_time?: number
   model_name: string
   description?: string
   icon?: string

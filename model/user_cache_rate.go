@@ -89,8 +89,8 @@ func GetUserModelCacheUsage(ctx context.Context, userID int, groups []string, st
 	return totals, nil
 }
 
-// loggedTokenUsage is the subset of log.other needed by the usage reports.
-type loggedTokenUsage struct {
+// LoggedTokenUsage is the subset of log.other needed by the usage reports.
+type LoggedTokenUsage struct {
 	CacheTokens         *int64 `json:"cache_tokens"`
 	InputTokensTotal    int64  `json:"input_tokens_total"`
 	Claude              bool   `json:"claude"`
@@ -99,15 +99,24 @@ type loggedTokenUsage struct {
 	CacheCreationTokens int64  `json:"cache_creation_tokens"`
 	CacheCreation5m     int64  `json:"cache_creation_tokens_5m"`
 	CacheCreation1h     int64  `json:"cache_creation_tokens_1h"`
-	AdminInfo           struct {
-		BillingPath string `json:"usage_billing_path"`
+	AdminInfo           *struct {
+		TaskSubmittedAt  int64  `json:"task_submitted_at"`
+		RefundOriginalAt int64  `json:"refund_original_at"`
+		LocalCountTokens bool   `json:"local_count_tokens"`
+		UsageBillingPath string `json:"usage_billing_path"`
+		QuotaSaturation  *struct {
+			Op       string  `json:"op"`
+			Kind     string  `json:"kind"`
+			Original float64 `json:"original"`
+			Clamped  int64   `json:"clamped"`
+		} `json:"quota_saturation"`
 	} `json:"admin_info"`
 	ReasoningTokens *int64  `json:"reasoning_tokens"`
 	GenerationMs    int64   `json:"generation_ms"`
 	FirstResponseMs float64 `json:"frt"`
 }
 
-func (u loggedTokenUsage) inputTokens(prompt int64) (total, read, written int64) {
+func (u LoggedTokenUsage) inputTokens(prompt int64) (total, read, written int64) {
 	if u.CacheTokens != nil {
 		read = *u.CacheTokens
 	}
@@ -125,14 +134,44 @@ func (u loggedTokenUsage) inputTokens(prompt int64) (total, read, written int64)
 	return total, read, written
 }
 
-func (u loggedTokenUsage) measuredCache(total, read int64) bool {
-	path := u.AdminInfo.BillingPath
+func (u LoggedTokenUsage) measuredCache(total, read int64) bool {
+	var path string
+	if u.AdminInfo != nil {
+		path = u.AdminInfo.UsageBillingPath
+	}
 	return u.CacheTokens != nil && path != "local" && !strings.HasSuffix(path, "-estimated") &&
 		total > 0 && read >= 0 && read <= total
 }
 
+// AddUsage returns full input, cache reads and writes. Only measured cache
+// data contributes to the hit rate, including explicit zero reads.
+func (total *UserCacheUsage) AddUsage(usage LoggedTokenUsage, prompt int64) (input, read, written int64) {
+	total.HasRequests = true
+	input, read, written = usage.inputTokens(prompt)
+	if usage.measuredCache(input, read) {
+		total.input += float64(input)
+		total.cached += float64(read)
+	}
+	if input < 0 || read < 0 || read > input || written < 0 || written > input-read {
+		return max(0, prompt), 0, 0
+	}
+	return input, read, written
+}
+
+func (u LoggedTokenUsage) GenerationDurationMs(seconds int, stream bool) float64 {
+	if u.GenerationMs > 0 {
+		return float64(u.GenerationMs)
+	}
+	// Legacy logs have only whole seconds and the time to first token.
+	duration := float64(seconds) * 1000
+	if stream && u.FirstResponseMs > 0 && u.FirstResponseMs < duration {
+		duration -= u.FirstResponseMs
+	}
+	return duration
+}
+
 func loggedCacheTokens(prompt int64, other string) (input, cached int64) {
-	var usage loggedTokenUsage
+	var usage LoggedTokenUsage
 	if common.UnmarshalJsonStr(other, &usage) != nil {
 		return 0, 0
 	}

@@ -2,6 +2,7 @@ package model
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"sync"
@@ -16,6 +17,8 @@ import (
 )
 
 type Pricing struct {
+	MetaID                 int                     `json:"meta_id,omitempty"`
+	CreatedTime            int64                   `json:"created_time,omitempty"`
 	ModelName              string                  `json:"model_name"`
 	Description            string                  `json:"description,omitempty"`
 	Icon                   string                  `json:"icon,omitempty"`
@@ -368,6 +371,8 @@ func updatePricing() {
 			if meta.Status != 1 {
 				continue
 			}
+			pricing.MetaID = meta.Id
+			pricing.CreatedTime = meta.CreatedTime
 			pricing.Description = meta.Description
 			pricing.Icon = meta.Icon
 			pricing.Tags = meta.Tags
@@ -408,6 +413,16 @@ func updatePricing() {
 		}
 		pricingMap = append(pricingMap, pricing)
 	}
+
+	sort.Slice(pricingMap, func(i, j int) bool {
+		if pricingMap[i].CreatedTime != pricingMap[j].CreatedTime {
+			return pricingMap[i].CreatedTime > pricingMap[j].CreatedTime
+		}
+		if pricingMap[i].MetaID != pricingMap[j].MetaID {
+			return pricingMap[i].MetaID > pricingMap[j].MetaID
+		}
+		return pricingMap[i].ModelName < pricingMap[j].ModelName
+	})
 
 	// 防止大更新后数据不通用
 	if len(pricingMap) > 0 {

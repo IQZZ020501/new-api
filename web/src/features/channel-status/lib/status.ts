@@ -75,8 +75,15 @@ export function filterModels(
     counts.all++
     if (filter === 'all' || filter === health) visible.push(row)
   }
-  visible.sort(
-    (a, b) => healthPriority[modelHealth(a)] - healthPriority[modelHealth(b)]
-  )
+  visible.sort((a, b) => {
+    const healthDiff =
+      healthPriority[modelHealth(a)] - healthPriority[modelHealth(b)]
+    if (healthDiff !== 0) return healthDiff
+    const timeDiff = (b.created_time || 0) - (a.created_time || 0)
+    if (timeDiff !== 0) return timeDiff
+    const idDiff = (b.meta_id || 0) - (a.meta_id || 0)
+    if (idDiff !== 0) return idDiff
+    return (a.model_name || '').localeCompare(b.model_name || '')
+  })
   return { visible, counts }
 }

@@ -111,6 +111,8 @@ OpenAI 文本 Responses、Chat Completions 及两者互转的流式请求在客�
 
 OpenAI Chat Completions、Responses 及 Chat 转 Responses 路径在 `other` 中分别记录 `requested_service_tier`（申请）、`forwarded_service_tier`（过滤和参数覆盖后）、`upstream_service_tier`（上游确认）和 `billed_service_tier`（结算）。未知或缺失的字段省略。每次重试保留申请档并重置渠道结果。普通响应只从成功响应的顶层取值，流式 Responses 只采信完成事件，流式 Chat 只采信结束或独立用量块。推理强度 `ultra` 与速度无关。渠道透传权限维持原设置，计费条件见 [OpenAI 速度档](billing-and-data.md#openai-速度档)。
 
+异步任务的消费、补扣和退款日志在管理员专属的 `other.admin_info.task_submitted_at` 中保留提交时间，供[运营报表](billing-and-data.md#运营报表)按原配置估算成本。Midjourney 任务另存原始分组、倍率和提交时间，避免轮询覆盖上游时间后影响退款统计。退款成功后才记录退款日志。
+
 ## 新增渠道检查表
 
 新增渠道前，先阅读 [development-guide.md](development-guide.md)，至少确认：

@@ -80,27 +80,20 @@ func (s *Stat) sumUsage(query *gorm.DB) error {
 	var generationMs, timedTokens float64
 	for rows.Next() {
 		var quota int
-		var prompt, output, seconds int64
+		var prompt, output int64
+		var seconds int
 		var stream bool
 		var other string
 		if err := rows.Scan(&quota, &prompt, &output, &seconds, &stream, &other); err != nil {
 			return err
 		}
-		var usage loggedTokenUsage
+		var usage LoggedTokenUsage
 		if other != "" && common.UnmarshalJsonStr(other, &usage) != nil {
-			usage = loggedTokenUsage{}
+			usage = LoggedTokenUsage{}
 		}
 		s.TotalRequests++
 		s.Quota += quota
-		cache.HasRequests = true
-		total, read, written := usage.inputTokens(prompt)
-		if usage.measuredCache(total, read) {
-			cache.input += float64(total)
-			cache.cached += float64(read)
-		}
-		if total < 0 || read < 0 || read > total || written < 0 || written > total-read {
-			total, read, written = max(0, prompt), 0, 0
-		}
+		total, read, written := cache.AddUsage(usage, prompt)
 		s.InputTokens += total - read - written
 		s.CacheReadTokens += read
 		s.CacheWriteTokens += written
@@ -111,14 +104,7 @@ func (s *Stat) sumUsage(query *gorm.DB) error {
 			}
 			*s.ReasoningTokens += *usage.ReasoningTokens
 		}
-		duration := float64(usage.GenerationMs)
-		if duration <= 0 {
-			// Legacy logs have only whole seconds and the time to first token.
-			duration = float64(seconds) * 1000
-			if stream && usage.FirstResponseMs > 0 && usage.FirstResponseMs < duration {
-				duration -= usage.FirstResponseMs
-			}
-		}
+		duration := usage.GenerationDurationMs(seconds, stream)
 		if output > 0 && duration > 0 {
 			timedTokens += float64(output)
 			generationMs += duration

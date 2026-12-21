@@ -17,7 +17,7 @@ import (
 
 // LogTaskConsumption 记录任务消费日志和统计信息（仅记录，不涉及实际扣费）。
 // 实际扣费已由 BillingSession（PreConsumeBilling + SettleBilling）完成。
-func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo) {
+func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo, submittedAt int64) {
 	tokenName := c.GetString("token_name")
 	logContent := fmt.Sprintf("操作 %s", info.Action)
 	// 支持任务仅按次计费
@@ -38,7 +38,9 @@ func LogTaskConsumption(c *gin.Context, info *relaycommon.RelayInfo) {
 	}
 	other := make(map[string]interface{})
 	other["is_task"] = true
+	other["admin_info"] = map[string]any{"task_submitted_at": submittedAt}
 	other["request_path"] = c.Request.URL.Path
+	AppendRequestBodySize(c, info, other)
 	other["model_price"] = info.PriceData.ModelPrice
 	if info.PriceData.ModelRatio > 0 {
 		other["model_ratio"] = info.PriceData.ModelRatio
@@ -134,6 +136,9 @@ func taskBillingOther(task *model.Task) map[string]interface{} {
 			}
 		}
 	}
+	if task.SubmitTime > 0 {
+		other["admin_info"] = map[string]any{"task_submitted_at": task.SubmitTime}
+	}
 	props := task.Properties
 	if props.UpstreamModelName != "" && props.UpstreamModelName != props.OriginModelName {
 		other["is_model_mapped"] = true
@@ -159,6 +164,20 @@ func taskModelName(task *model.Task) string {
 		return bc.OriginModelName
 	}
 	return task.Properties.OriginModelName
+}
+
+// RecordMidjourneyRefund logs a completed reversal at the original task rate.
+func RecordMidjourneyRefund(task *model.Midjourney) {
+	other := map[string]any{"task_id": task.MjId, "reason": "构图失败"}
+	if task.BillingSubmittedAt > 0 {
+		other["admin_info"] = map[string]any{"task_submitted_at": task.BillingSubmittedAt}
+		other["group_ratio"] = task.BillingGroupRatio
+	}
+	model.RecordTaskBillingLog(model.RecordTaskBillingLogParams{
+		UserId: task.UserId, LogType: model.LogTypeRefund, ChannelId: task.ChannelId,
+		ModelName: CovertMjpActionToModelName(task.Action), Quota: task.Quota,
+		Group: task.BillingGroup, Other: other,
+	})
 }
 
 // RefundTaskQuota 统一的任务失败退款逻辑。

@@ -275,6 +275,10 @@ func RelaySwapFace(c *gin.Context, info *relaycommon.RelayInfo) *dto.MidjourneyR
 		FailReason:  "",
 		ChannelId:   c.GetInt("channel_id"),
 		Quota:       priceData.Quota,
+
+		BillingGroup:       info.UsingGroup,
+		BillingGroupRatio:  priceData.GroupRatioInfo.GroupRatio,
+		BillingSubmittedAt: info.StartTime.Unix(),
 	}
 	err = midjourneyTask.Insert()
 	if err != nil {
@@ -588,6 +592,10 @@ func RelayMidjourneySubmit(c *gin.Context, relayInfo *relaycommon.RelayInfo) *dt
 		FailReason:  "",
 		ChannelId:   c.GetInt("channel_id"),
 		Quota:       priceData.Quota,
+
+		BillingGroup:       relayInfo.UsingGroup,
+		BillingGroupRatio:  priceData.GroupRatioInfo.GroupRatio,
+		BillingSubmittedAt: relayInfo.StartTime.Unix(),
 	}
 	if midjResponse.Code == 3 {
 		//无实例账号自动禁用渠道（No available account instance）

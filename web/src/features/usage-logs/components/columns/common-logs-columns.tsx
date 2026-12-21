@@ -44,6 +44,7 @@ import { LOG_TYPE_ALL_VALUE } from '../../constants'
 import type { UsageLog } from '../../data/schema'
 import {
   formatModelName,
+  formatRequestBodySize,
   cacheWriteTotal,
   getTieredBillingSummary,
   hasAnyCacheTokens,
@@ -287,6 +288,67 @@ function buildTypeDetailSegments(
   }
 
   return segments
+}
+
+export function TokensCell({ log }: { log: UsageLog }) {
+  const { t } = useTranslation()
+
+  if (!isDisplayableLogType(log.type)) return null
+
+  const other = parseLogOther(log.other)
+  const requestSizeLabel = formatRequestBodySize(other?.request_body_size)
+  const requestSizeTitle = requestSizeLabel
+    ? t('Request size: {{size}} ({{bytes}} B)', {
+        size: requestSizeLabel,
+        bytes: other?.request_body_size?.toLocaleString(),
+      })
+    : undefined
+
+  const promptTokens = log.prompt_tokens || 0
+  const completionTokens = log.completion_tokens || 0
+  if (promptTokens === 0 && completionTokens === 0) {
+    if (requestSizeLabel) {
+      return (
+        <span
+          className='text-muted-foreground font-mono text-xs tabular-nums'
+          title={requestSizeTitle}
+        >
+          {requestSizeLabel}
+        </span>
+      )
+    }
+    return <span className='text-muted-foreground text-xs'>-</span>
+  }
+
+  const cacheReadTokens = other?.cache_tokens || 0
+  const cacheWriteTokens = cacheWriteTotal(other)
+  const hasCache = cacheReadTokens > 0 || cacheWriteTokens > 0
+
+  return (
+    <div className='flex flex-col gap-0.5'>
+      <span className='font-mono text-xs font-medium tabular-nums'>
+        {promptTokens.toLocaleString()} / {completionTokens.toLocaleString()}
+      </span>
+      {(hasCache || requestSizeLabel) && (
+        <div className='text-muted-foreground/60 flex items-center gap-1 text-[11px] tabular-nums'>
+          {cacheReadTokens > 0 && (
+            <span>
+              {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
+            </span>
+          )}
+          {cacheWriteTokens > 0 && (
+            <span>↑ {cacheWriteTokens.toLocaleString()}</span>
+          )}
+          {hasCache && requestSizeLabel && <span aria-hidden='true'>·</span>}
+          {requestSizeLabel && (
+            <span className='font-mono' title={requestSizeTitle}>
+              {requestSizeLabel}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
@@ -659,44 +721,7 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
     {
       accessorKey: 'prompt_tokens',
       header: 'Tokens',
-      cell: ({ row }) => {
-        const log = row.original
-        if (!isDisplayableLogType(log.type)) return null
-
-        const other = parseLogOther(log.other)
-
-        const promptTokens = log.prompt_tokens || 0
-        const completionTokens = log.completion_tokens || 0
-        if (promptTokens === 0 && completionTokens === 0) {
-          return <span className='text-muted-foreground text-xs'>-</span>
-        }
-
-        const cacheReadTokens = other?.cache_tokens || 0
-        const cacheWriteTokens = cacheWriteTotal(other)
-
-        return (
-          <div className='flex flex-col gap-0.5'>
-            <span className='font-mono text-xs font-medium tabular-nums'>
-              {promptTokens.toLocaleString()} /{' '}
-              {completionTokens.toLocaleString()}
-            </span>
-            {(cacheReadTokens > 0 || cacheWriteTokens > 0) && (
-              <div className='flex items-center gap-1 text-[11px]'>
-                {cacheReadTokens > 0 && (
-                  <span className='text-muted-foreground/60'>
-                    {t('Cache')}↓ {cacheReadTokens.toLocaleString()}
-                  </span>
-                )}
-                {cacheWriteTokens > 0 && (
-                  <span className='text-muted-foreground/60'>
-                    ↑ {cacheWriteTokens.toLocaleString()}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        )
-      },
+      cell: ({ row }) => <TokensCell log={row.original} />,
     },
     {
       accessorKey: 'quota',
