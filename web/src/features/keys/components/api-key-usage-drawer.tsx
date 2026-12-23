@@ -162,7 +162,7 @@ function DailyUsageTooltip(props: {
 
 function UsageDrawerSkeleton() {
   return (
-    <div className='space-y-5'>
+    <div className='shrink-0 space-y-5'>
       <div className='bg-card grid grid-cols-3 divide-x rounded-[20px] border'>
         {['quota', 'requests', 'tokens'].map((key) => (
           <div key={key} className='space-y-2 p-4'>
@@ -308,7 +308,7 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
           {!detailQuery.isLoading && detailQuery.isError && (
             <div
               role='alert'
-              className='bg-card border-destructive/30 flex flex-col items-center gap-3 rounded-[20px] border p-6 text-center'
+              className='bg-card border-destructive/30 flex shrink-0 flex-col items-center gap-3 rounded-[20px] border p-6 text-center'
             >
               <AlertCircle
                 className='text-destructive size-7'
@@ -338,7 +338,10 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
           {!detailQuery.isLoading && !detailQuery.isError && detail && (
             <>
               {/* KPI Strip */}
-              <div className='bg-card divide-border/60 grid grid-cols-1 divide-y overflow-hidden rounded-[20px] border sm:grid-cols-3 sm:divide-x sm:divide-y-0'>
+              <div
+                data-testid='key-usage-kpi-strip'
+                className='bg-card divide-border/60 grid shrink-0 grid-cols-1 divide-y overflow-hidden rounded-[20px] border sm:grid-cols-3 sm:divide-x sm:divide-y-0'
+              >
                 <div className='min-w-0 p-4'>
                   <div className='text-muted-foreground flex items-center gap-1.5 text-xs'>
                     <WalletCards className='size-3.5' aria-hidden='true' />
@@ -400,7 +403,7 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
               </div>
 
               {/* Daily Trend Chart */}
-              <section className='bg-card overflow-hidden rounded-[20px] border'>
+              <section className='bg-card shrink-0 overflow-hidden rounded-[20px] border'>
                 <div className='border-border/60 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
                   <div className='flex items-center gap-2'>
                     <BarChart3
@@ -458,11 +461,11 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
                       </EmptyHeader>
                     </Empty>
                   ) : (
-                    <div className='h-56 w-full'>
+                    <div className='h-60 min-h-60 w-full'>
                       <ResponsiveContainer width='100%' height='100%'>
                         <AreaChart
                           data={chartData}
-                          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                          margin={{ top: 10, right: 12, left: 4, bottom: 4 }}
                         >
                           <defs>
                             <linearGradient
@@ -492,6 +495,8 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
                           />
                           <XAxis
                             dataKey='date'
+                            height={24}
+                            padding={{ left: 6, right: 6 }}
                             tickFormatter={formatShortDate}
                             tick={{ fontSize: 11 }}
                             tickLine={false}
@@ -499,7 +504,8 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
                             minTickGap={16}
                           />
                           <YAxis
-                            width={62}
+                            width={64}
+                            domain={[0, 'auto']}
                             tickFormatter={(val) =>
                               formatAxisTick(Number(val), metric, locale)
                             }
@@ -516,6 +522,11 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
                             stroke={metricColor}
                             strokeWidth={2}
                             fill={`url(#tokenUsageArea-${gradientId})`}
+                            dot={
+                              detail.days <= 15
+                                ? { r: 3, fill: metricColor, strokeWidth: 0 }
+                                : false
+                            }
                             activeDot={{ r: 4 }}
                           />
                         </AreaChart>
@@ -526,7 +537,7 @@ export function ApiKeyUsageDrawer(props: ApiKeyUsageDrawerProps) {
               </section>
 
               {/* Model Breakdown */}
-              <section className='bg-card overflow-hidden rounded-[20px] border'>
+              <section className='bg-card shrink-0 overflow-hidden rounded-[20px] border'>
                 <div className='border-border/60 flex items-center justify-between gap-2 border-b px-4 py-3'>
                   <div className='flex items-center gap-2'>
                     <Cpu

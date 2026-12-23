@@ -405,6 +405,24 @@ test('ApiKeyUsageDrawer loads detail, switches periods/metrics, handles empty/er
     assert.match(bodyText, /claude-sonnet/)
     assert.ok(requestedUrls.includes('/api/token/42/usage?days=7'))
 
+    // Regression: cards inside the flex-col scroll body must not shrink and clip the chart/X-axis.
+    const sections = [...document.body.querySelectorAll('section')]
+    assert.equal(sections.length, 2)
+    for (const section of sections) {
+      assert.ok(
+        section.className.includes('shrink-0'),
+        `expected drawer section to include shrink-0, got: ${section.className}`
+      )
+    }
+    const kpiStrip = document.body.querySelector(
+      '[data-testid="key-usage-kpi-strip"]'
+    )
+    assert.ok(kpiStrip, 'expected KPI strip to render')
+    assert.ok(
+      kpiStrip.className.includes('shrink-0'),
+      `expected KPI strip to include shrink-0, got: ${kpiStrip.className}`
+    )
+
     // Switch to 30 Days
     const thirtyBtn = [...document.body.querySelectorAll('button')].find(
       (btn) => btn.textContent?.trim() === '30 Days'
