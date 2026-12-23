@@ -25,6 +25,9 @@ import type {
   GetApiKeysResponse,
   SearchApiKeysParams,
   ApiKeyFormData,
+  TokenUsageDays,
+  TokenUsageDetailData,
+  TokenUsageSummaryData,
 } from './types'
 
 // ============================================================================
@@ -114,5 +117,37 @@ export async function fetchTokenKeysBatch(ids: number[]): Promise<{
   data?: { keys: Record<number, string> }
 }> {
   const res = await api.post('/api/token/batch/keys', { ids })
+  return res.data
+}
+
+// Get per-key usage summary for the signed-in user over the last 7/15/30 days
+export async function getTokensUsageSummary(params: {
+  days: TokenUsageDays
+  tokenIds?: number[]
+}): Promise<ApiResponse<TokenUsageSummaryData>> {
+  const queryParams = new URLSearchParams()
+  queryParams.set('days', String(params.days))
+  if (params.tokenIds && params.tokenIds.length > 0) {
+    queryParams.set('token_ids', params.tokenIds.join(','))
+  }
+  const res = await api.get(
+    `/api/token/usage/summary?${queryParams.toString()}`,
+    {
+      skipBusinessError: true,
+      skipErrorHandler: true,
+    }
+  )
+  return res.data
+}
+
+// Get detailed usage (summary, daily trend, model breakdown) for a single API key
+export async function getTokenUsageDetail(
+  id: number,
+  days: TokenUsageDays
+): Promise<ApiResponse<TokenUsageDetailData>> {
+  const res = await api.get(`/api/token/${id}/usage?days=${days}`, {
+    skipBusinessError: true,
+    skipErrorHandler: true,
+  })
   return res.data
 }

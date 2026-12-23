@@ -37,8 +37,9 @@ import { formatQuota } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { API_KEY_STATUSES } from '../constants'
-import type { ApiKey } from '../types'
+import type { ApiKey, TokenUsageDays, TokenUsageSummaryItem } from '../types'
 import { ApiKeyTimestampCell } from './api-key-timestamp-cell'
+import { ApiKeyUsageCell } from './api-key-usage-controls'
 import {
   ApiKeyCell,
   IpRestrictionsCell,
@@ -46,6 +47,14 @@ import {
   UnlimitedQuotaBadge,
 } from './api-keys-cells'
 import { DataTableRowActions } from './data-table-row-actions'
+
+export interface ApiKeysUsageColumnOptions {
+  days: TokenUsageDays
+  usageByTokenId: Map<number, TokenUsageSummaryItem>
+  isLoading: boolean
+  isError: boolean
+  onOpenUsage: (apiKey: ApiKey) => void
+}
 
 function getQuotaProgressColor(percentage: number): string {
   if (percentage <= 10) return '[&_[data-slot=progress-indicator]]:bg-rose-500'
@@ -73,7 +82,10 @@ function useGroupRatios(): Record<string, number> {
   return data ?? {}
 }
 
-export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
+export function useApiKeysColumns(
+  now: number,
+  usageOptions: ApiKeysUsageColumnOptions
+): ColumnDef<ApiKey>[] {
   const { t, i18n } = useTranslation()
   const groupRatios = useGroupRatios()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -188,6 +200,22 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         )
       },
       size: 170,
+    },
+    {
+      id: 'recent_usage',
+      header: () => t('Usage ({{days}}d)', { days: usageOptions.days }),
+      cell: ({ row }) => (
+        <ApiKeyUsageCell
+          apiKey={row.original}
+          days={usageOptions.days}
+          usage={usageOptions.usageByTokenId.get(row.original.id)}
+          isLoading={usageOptions.isLoading}
+          isError={usageOptions.isError}
+          onOpenUsage={usageOptions.onOpenUsage}
+        />
+      ),
+      enableSorting: false,
+      size: 175,
     },
     {
       accessorKey: 'group',

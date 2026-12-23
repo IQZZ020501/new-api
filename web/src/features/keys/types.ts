@@ -95,6 +95,51 @@ export interface ApiKeyFormData {
 }
 
 // ============================================================================
+// Token Usage Analytics Types
+// ============================================================================
+
+export type TokenUsageDays = 7 | 15 | 30
+
+export interface TokenUsageTotals {
+  quota: number
+  request_count: number
+  prompt_tokens: number
+  completion_tokens: number
+  total_tokens: number
+}
+
+export interface TokenUsageSummaryItem extends TokenUsageTotals {
+  token_id: number
+}
+
+export interface TokenUsageSummaryData {
+  days: TokenUsageDays
+  start_timestamp: number
+  end_timestamp: number
+  total: TokenUsageTotals
+  items: TokenUsageSummaryItem[]
+}
+
+export interface TokenUsageDailyPoint extends TokenUsageTotals {
+  date: string
+}
+
+export interface TokenUsageModelItem extends TokenUsageTotals {
+  model_name: string
+}
+
+export interface TokenUsageDetailData {
+  token_id: number
+  token_name: string
+  days: TokenUsageDays
+  start_timestamp: number
+  end_timestamp: number
+  summary: TokenUsageTotals
+  daily: TokenUsageDailyPoint[]
+  models: TokenUsageModelItem[]
+}
+
+// ============================================================================
 // Dialog Types
 // ============================================================================
 
@@ -104,3 +149,4 @@ export type ApiKeysDialogType =
   | 'delete'
   | 'batch-delete'
   | 'cc-switch'
+  | 'usage'

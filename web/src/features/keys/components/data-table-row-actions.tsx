@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { Row } from '@tanstack/react-table'
 import {
+  BarChart3,
   Trash2,
   Edit,
   Power,
@@ -211,6 +212,25 @@ export function DataTableRowActions<TData>({
           {statusIcon}
         </TooltipTrigger>
         <TooltipContent>{toggleLabel}</TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant='ghost'
+              size='icon-sm'
+              onClick={() => {
+                setCurrentRow(apiKey)
+                setOpen('usage')
+              }}
+              aria-label={t('Usage Details')}
+            />
+          }
+        >
+          <BarChart3 />
+        </TooltipTrigger>
+        <TooltipContent>{t('Usage Details')}</TooltipContent>
       </Tooltip>
 
       <Tooltip>

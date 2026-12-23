@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { ApiKeyUsageDrawer } from './api-key-usage-drawer'
 import { ApiKeysDeleteDialog } from './api-keys-delete-dialog'
 import { ApiKeysMutateDrawer } from './api-keys-mutate-drawer'
 import { useApiKeys } from './api-keys-provider'
@@ -30,6 +31,11 @@ export function ApiKeysDialogs() {
         open={open === 'create' || open === 'update'}
         onOpenChange={(isOpen) => !isOpen && setOpen(null)}
         currentRow={open === 'update' ? currentRow || undefined : undefined}
+      />
+      <ApiKeyUsageDrawer
+        open={open === 'usage'}
+        onOpenChange={(isOpen) => !isOpen && setOpen(null)}
+        apiKey={open === 'usage' ? currentRow : undefined}
       />
       <ApiKeysDeleteDialog />
       <CCSwitchDialog

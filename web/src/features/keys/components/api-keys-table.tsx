@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Table as TanstackTable } from '@tanstack/react-table'
-import { Copy, Database, KeyRound, Link2 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { BarChart3, Copy, Database, KeyRound, Link2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -43,17 +43,19 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
-import { formatQuota } from '@/lib/format'
+import { toIntlLocale } from '@/i18n/languages'
+import { formatCompactNumber, formatQuota } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-import { getApiKeys, searchApiKeys } from '../api'
+import { getApiKeys, getTokensUsageSummary, searchApiKeys } from '../api'
 import {
   API_KEY_STATUS,
   API_KEY_STATUS_OPTIONS,
   API_KEY_STATUSES,
   ERROR_MESSAGES,
 } from '../constants'
-import type { ApiKey } from '../types'
+import type { ApiKey, TokenUsageDays, TokenUsageSummaryItem } from '../types'
+import { TokenUsageDaysSwitcher } from './api-key-usage-controls'
 import { ApiKeyCell, UnlimitedQuotaBadge } from './api-keys-cells'
 import { useApiKeysColumns } from './api-keys-columns'
 import { useApiKeys } from './api-keys-provider'
@@ -94,17 +96,20 @@ function ApiKeysMobileSkeleton() {
   )
 }
 
-function ApiKeysMobileList({
-  table,
-  isLoading,
-}: {
+function ApiKeysMobileList(props: {
   table: TanstackTable<ApiKey>
   isLoading: boolean
+  usageDays: TokenUsageDays
+  usageByTokenId: Map<number, TokenUsageSummaryItem>
+  isUsageLoading: boolean
+  isUsageError: boolean
+  onOpenUsage: (apiKey: ApiKey) => void
 }) {
-  const { t } = useTranslation()
-  const rows = table.getRowModel().rows
+  const { t, i18n } = useTranslation()
+  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const rows = props.table.getRowModel().rows
 
-  if (isLoading) return <ApiKeysMobileSkeleton />
+  if (props.isLoading) return <ApiKeysMobileSkeleton />
 
   if (!rows.length) {
     return (
@@ -180,6 +185,59 @@ function ApiKeysMobileList({
                 </span>
               )}
             </div>
+
+            {(() => {
+              const usage = props.usageByTokenId.get(apiKey.id)
+              const hasCalls = Boolean(usage && usage.request_count > 0)
+              let usageValueNode: React.ReactNode
+              if (props.isUsageLoading) {
+                usageValueNode = <Skeleton className='h-4 w-20' />
+              } else if (props.isUsageError) {
+                usageValueNode = (
+                  <span className='text-muted-foreground'>—</span>
+                )
+              } else {
+                const callsLabel = hasCalls
+                  ? t('{{requests}} reqs', {
+                      requests: formatCompactNumber(
+                        usage?.request_count ?? 0,
+                        locale
+                      ),
+                    })
+                  : t('No calls')
+                usageValueNode = (
+                  <span className='flex items-center gap-1.5 tabular-nums'>
+                    <span
+                      className={cn(
+                        'font-mono',
+                        hasCalls
+                          ? 'text-foreground font-semibold'
+                          : 'text-muted-foreground'
+                      )}
+                    >
+                      {formatQuota(usage?.quota ?? 0)}
+                    </span>
+                    <span className='text-muted-foreground text-[11px]'>
+                      {callsLabel}
+                    </span>
+                  </span>
+                )
+              }
+
+              return (
+                <button
+                  type='button'
+                  onClick={() => props.onOpenUsage(apiKey)}
+                  className='bg-muted/35 hover:bg-muted/60 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors'
+                >
+                  <span className='text-muted-foreground inline-flex items-center gap-1.5'>
+                    <BarChart3 className='size-3.5' aria-hidden='true' />
+                    {t('Usage ({{days}}d)', { days: props.usageDays })}
+                  </span>
+                  {usageValueNode}
+                </button>
+              )
+            })()}
           </div>
         )
       })}
@@ -189,9 +247,17 @@ function ApiKeysMobileList({
 
 export function ApiKeysTable() {
   const { t } = useTranslation()
-  const { refreshTrigger } = useApiKeys()
+  const { refreshTrigger, usageDays, setUsageDays, setCurrentRow, setOpen } =
+    useApiKeys()
   const [now, setNow] = useState(() => Date.now())
-  const columns = useApiKeysColumns(now)
+
+  const handleOpenUsage = useCallback(
+    (apiKey: ApiKey) => {
+      setCurrentRow(apiKey)
+      setOpen('usage')
+    },
+    [setCurrentRow, setOpen]
+  )
 
   useEffect(() => {
     const intervalId = window.setInterval(() => {
@@ -276,6 +342,52 @@ export function ApiKeysTable() {
   })
 
   const apiKeys = useMemo(() => data?.items ?? [], [data?.items])
+  const visibleTokenIds = useMemo(
+    () => apiKeys.map((item) => item.id),
+    [apiKeys]
+  )
+
+  const usageSummaryQuery = useQuery({
+    queryKey: [
+      'keys-usage-summary',
+      usageDays,
+      visibleTokenIds,
+      refreshTrigger,
+    ],
+    queryFn: async () => {
+      const res = await getTokensUsageSummary({
+        days: usageDays,
+        tokenIds: visibleTokenIds,
+      })
+      if (!res.success || !res.data) {
+        throw new Error(res.message || t(ERROR_MESSAGES.USAGE_LOAD_FAILED))
+      }
+      return res.data
+    },
+    enabled: visibleTokenIds.length > 0,
+    staleTime: 30_000,
+    placeholderData: (previousData) => previousData,
+  })
+
+  const usageByTokenId = useMemo(() => {
+    const map = new Map<number, TokenUsageSummaryItem>()
+    for (const item of usageSummaryQuery.data?.items ?? []) {
+      map.set(item.token_id, item)
+    }
+    return map
+  }, [usageSummaryQuery.data?.items])
+
+  const columns = useApiKeysColumns(now, {
+    days: usageDays,
+    usageByTokenId,
+    isLoading:
+      visibleTokenIds.length > 0 &&
+      usageSummaryQuery.isLoading &&
+      !usageSummaryQuery.data,
+    isError: usageSummaryQuery.isError && !usageSummaryQuery.data,
+    onOpenUsage: handleOpenUsage,
+  })
+
   const { copyToClipboard } = useCopyToClipboard({ notify: false })
   const baseUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/v1` : '/v1'
@@ -361,30 +473,48 @@ export function ApiKeysTable() {
               {formatQuota(vaultSummary.usedQuota)}
             </span>
           </div>
+          {visibleTokenIds.length > 0 && (
+            <>
+              <div className='bg-border/70 hidden h-3.5 w-px sm:block' />
+              <div className='flex items-center gap-1.5'>
+                <span className='text-muted-foreground'>
+                  {t('Last {{days}}d', { days: usageDays })}
+                </span>
+                <span className='text-foreground font-mono font-semibold tabular-nums'>
+                  {usageSummaryQuery.isLoading && !usageSummaryQuery.data
+                    ? '...'
+                    : formatQuota(usageSummaryQuery.data?.total.quota ?? 0)}
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
-        <div className='bg-background/90 flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1 dark:bg-white/[0.05]'>
-          <Link2
-            className='text-muted-foreground size-3 shrink-0'
-            aria-hidden='true'
-          />
-          <span className='text-muted-foreground hidden shrink-0 text-[11px] sm:inline'>
-            {t('API Base URL')}
-          </span>
-          <span
-            className='text-foreground max-w-[14rem] truncate font-mono text-[11.5px]'
-            title={baseUrl}
-          >
-            {baseUrl}
-          </span>
-          <button
-            type='button'
-            onClick={() => void handleCopyBaseUrl()}
-            className='text-primary inline-flex shrink-0 items-center gap-1 text-[11px] font-medium hover:underline'
-          >
-            <Copy className='size-3' />
-            <span>{t('Copy')}</span>
-          </button>
+        <div className='flex flex-wrap items-center gap-2.5'>
+          <TokenUsageDaysSwitcher value={usageDays} onChange={setUsageDays} />
+          <div className='bg-background/90 flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1 dark:bg-white/[0.05]'>
+            <Link2
+              className='text-muted-foreground size-3 shrink-0'
+              aria-hidden='true'
+            />
+            <span className='text-muted-foreground hidden shrink-0 text-[11px] sm:inline'>
+              {t('API Base URL')}
+            </span>
+            <span
+              className='text-foreground max-w-[14rem] truncate font-mono text-[11.5px]'
+              title={baseUrl}
+            >
+              {baseUrl}
+            </span>
+            <button
+              type='button'
+              onClick={() => void handleCopyBaseUrl()}
+              className='text-primary inline-flex shrink-0 items-center gap-1 text-[11px] font-medium hover:underline'
+            >
+              <Copy className='size-3' />
+              <span>{t('Copy')}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -422,7 +552,21 @@ export function ApiKeysTable() {
             },
           ],
         }}
-        mobile={<ApiKeysMobileList table={table} isLoading={isLoading} />}
+        mobile={
+          <ApiKeysMobileList
+            table={table}
+            isLoading={isLoading}
+            usageDays={usageDays}
+            usageByTokenId={usageByTokenId}
+            isUsageLoading={
+              visibleTokenIds.length > 0 &&
+              usageSummaryQuery.isLoading &&
+              !usageSummaryQuery.data
+            }
+            isUsageError={usageSummaryQuery.isError && !usageSummaryQuery.data}
+            onOpenUsage={handleOpenUsage}
+          />
+        }
         getRowClassName={(row) =>
           isDisabledApiKeyRow(row.original) ? DISABLED_ROW_DESKTOP : undefined
         }
