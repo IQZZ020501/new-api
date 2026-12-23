@@ -189,8 +189,17 @@ test('ApiKeyUsageCell renders usage, empty, and error states and triggers drawer
 
     const btn = container.querySelector('button')
     assert.ok(btn)
-    assert.match(container.textContent ?? '', /12 reqs/)
-    assert.match(container.textContent ?? '', /1\.5K tokens/)
+    assert.ok(
+      !btn.className.includes('hover:bg-muted'),
+      `usage cell should not render an inner hover box, got: ${btn.className}`
+    )
+    assert.ok(
+      !btn.className.includes('-mx-'),
+      `usage cell should not bleed into adjacent columns, got: ${btn.className}`
+    )
+    assert.ok(btn.querySelector('svg'), 'expected small bar chart icon')
+    assert.equal(container.textContent?.trim(), '$1')
+    assert.doesNotMatch(container.textContent ?? '', /reqs|tokens/i)
 
     await act(async () => {
       btn.click()
@@ -212,7 +221,8 @@ test('ApiKeyUsageCell renders usage, empty, and error states and triggers drawer
         </I18nextProvider>
       )
     })
-    assert.match(container.textContent ?? '', /No calls/)
+    assert.match(container.textContent ?? '', /\$0/)
+    assert.doesNotMatch(container.textContent ?? '', /No calls/i)
 
     await act(async () => {
       root.render(
@@ -228,7 +238,7 @@ test('ApiKeyUsageCell renders usage, empty, and error states and triggers drawer
         </I18nextProvider>
       )
     })
-    assert.match(container.textContent ?? '', /Load failed/)
+    assert.match(container.textContent ?? '', /—/)
   } finally {
     await act(async () => {
       root.unmount()

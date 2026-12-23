@@ -215,7 +215,7 @@ export function useApiKeysColumns(
         />
       ),
       enableSorting: false,
-      size: 175,
+      size: 150,
     },
     {
       accessorKey: 'group',

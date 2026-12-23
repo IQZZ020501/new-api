@@ -20,8 +20,7 @@ import { BarChart3 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Skeleton } from '@/components/ui/skeleton'
-import { toIntlLocale } from '@/i18n/languages'
-import { formatCompactNumber, formatQuota } from '@/lib/format'
+import { formatQuota } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { TOKEN_USAGE_DAYS_OPTIONS } from '../constants'
@@ -74,35 +73,13 @@ export function ApiKeyUsageCell(props: {
   isError: boolean
   onOpenUsage: (apiKey: ApiKey) => void
 }) {
-  const { t, i18n } = useTranslation()
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { t } = useTranslation()
 
   if (props.isLoading) {
-    return (
-      <div className='space-y-1 py-0.5'>
-        <Skeleton className='h-4 w-16' />
-        <Skeleton className='h-3 w-24' />
-      </div>
-    )
+    return <Skeleton className='h-4 w-20' />
   }
 
   const hasCalls = Boolean(props.usage && props.usage.request_count > 0)
-  const requestsText = hasCalls
-    ? formatCompactNumber(props.usage?.request_count ?? 0, locale)
-    : '0'
-  const tokensText = hasCalls
-    ? formatCompactNumber(props.usage?.total_tokens ?? 0, locale)
-    : '0'
-
-  let subtitleText = t('No calls')
-  if (props.isError) {
-    subtitleText = t('Load failed')
-  } else if (hasCalls) {
-    subtitleText = t('{{requests}} reqs · {{tokens}} tokens', {
-      requests: requestsText,
-      tokens: tokensText,
-    })
-  }
 
   return (
     <button
@@ -112,27 +89,22 @@ export function ApiKeyUsageCell(props: {
         days: props.days,
         name: props.apiKey.name,
       })}
-      className='group hover:bg-muted/60 focus-visible:ring-ring -mx-2 flex w-[calc(100%+1rem)] flex-col items-start rounded-lg px-2 py-1 text-left transition-colors outline-none focus-visible:ring-2'
+      className='group focus-visible:ring-ring inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md py-0.5 text-left outline-none focus-visible:ring-2'
     >
-      <div className='flex w-full items-center justify-between gap-1.5'>
-        <span
-          className={cn(
-            'font-mono text-xs tabular-nums',
-            hasCalls
-              ? 'text-foreground font-semibold'
-              : 'text-muted-foreground font-normal'
-          )}
-        >
-          {props.isError ? '—' : formatQuota(props.usage?.quota ?? 0)}
-        </span>
-        <BarChart3
-          className='text-muted-foreground/60 group-hover:text-primary size-3.5 shrink-0 transition-colors'
-          aria-hidden='true'
-        />
-      </div>
-      <span className='text-muted-foreground mt-0.5 truncate text-[11px] tabular-nums'>
-        {subtitleText}
+      <span
+        className={cn(
+          'font-mono text-[13px] leading-5 tabular-nums underline-offset-2 transition-colors group-hover:underline',
+          hasCalls
+            ? 'text-foreground group-hover:text-primary font-medium'
+            : 'text-muted-foreground group-hover:text-foreground font-normal'
+        )}
+      >
+        {props.isError ? '—' : formatQuota(props.usage?.quota ?? 0)}
       </span>
+      <BarChart3
+        className='text-muted-foreground/60 group-hover:text-primary size-3.5 shrink-0 transition-colors'
+        aria-hidden='true'
+      />
     </button>
   )
 }

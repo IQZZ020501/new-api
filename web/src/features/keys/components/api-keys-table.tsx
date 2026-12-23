@@ -43,8 +43,7 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
-import { toIntlLocale } from '@/i18n/languages'
-import { formatCompactNumber, formatQuota } from '@/lib/format'
+import { formatQuota } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import { getApiKeys, getTokensUsageSummary, searchApiKeys } from '../api'
@@ -105,8 +104,7 @@ function ApiKeysMobileList(props: {
   isUsageError: boolean
   onOpenUsage: (apiKey: ApiKey) => void
 }) {
-  const { t, i18n } = useTranslation()
-  const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
+  const { t } = useTranslation()
   const rows = props.table.getRowModel().rows
 
   if (props.isLoading) return <ApiKeysMobileSkeleton />
@@ -197,29 +195,22 @@ function ApiKeysMobileList(props: {
                   <span className='text-muted-foreground'>—</span>
                 )
               } else {
-                const callsLabel = hasCalls
-                  ? t('{{requests}} reqs', {
-                      requests: formatCompactNumber(
-                        usage?.request_count ?? 0,
-                        locale
-                      ),
-                    })
-                  : t('No calls')
                 usageValueNode = (
-                  <span className='flex items-center gap-1.5 tabular-nums'>
+                  <span className='inline-flex items-center gap-1.5 tabular-nums'>
                     <span
                       className={cn(
                         'font-mono',
                         hasCalls
-                          ? 'text-foreground font-semibold'
+                          ? 'text-foreground font-medium'
                           : 'text-muted-foreground'
                       )}
                     >
                       {formatQuota(usage?.quota ?? 0)}
                     </span>
-                    <span className='text-muted-foreground text-[11px]'>
-                      {callsLabel}
-                    </span>
+                    <BarChart3
+                      className='text-muted-foreground/70 size-3.5 shrink-0'
+                      aria-hidden='true'
+                    />
                   </span>
                 )
               }
@@ -230,8 +221,7 @@ function ApiKeysMobileList(props: {
                   onClick={() => props.onOpenUsage(apiKey)}
                   className='bg-muted/35 hover:bg-muted/60 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors'
                 >
-                  <span className='text-muted-foreground inline-flex items-center gap-1.5'>
-                    <BarChart3 className='size-3.5' aria-hidden='true' />
+                  <span className='text-muted-foreground'>
                     {t('Usage ({{days}}d)', { days: props.usageDays })}
                   </span>
                   {usageValueNode}
