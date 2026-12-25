@@ -84,6 +84,11 @@ export function useTopNavLinks(): TopNavLink[] {
     })
   }
 
+  // Image Square (works directly with any user API key)
+  if (modules?.imageStudio !== false) {
+    links.push({ title: t('Image Square'), href: '/image-studio' })
+  }
+
   // Rankings
   const rankings = modules?.rankings
   if (rankings && typeof rankings === 'object' && rankings.enabled) {

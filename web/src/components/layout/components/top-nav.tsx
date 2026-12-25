@@ -40,6 +40,7 @@ const PUBLIC_PATHS = new Set([
   '/',
   '/pricing',
   '/channel-status',
+  '/image-studio',
   '/rankings',
   '/about',
   '/docs',

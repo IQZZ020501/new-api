@@ -17,6 +17,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as PricingIndexRouteImport } from './routes/pricing/index'
+import { Route as ImageStudioIndexRouteImport } from './routes/image-studio/index'
 import { Route as ChannelStatusIndexRouteImport } from './routes/channel-status/index'
 import { Route as AboutIndexRouteImport } from './routes/about/index'
 import { Route as OauthProviderRouteImport } from './routes/oauth/$provider'
@@ -110,6 +111,11 @@ const RankingsIndexRoute = RankingsIndexRouteImport.update({
 const PricingIndexRoute = PricingIndexRouteImport.update({
   id: '/pricing/',
   path: '/pricing/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageStudioIndexRoute = ImageStudioIndexRouteImport.update({
+  id: '/image-studio/',
+  path: '/image-studio/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChannelStatusIndexRoute = ChannelStatusIndexRouteImport.update({
@@ -449,6 +455,7 @@ export interface FileRoutesByFullPath {
   '/oauth/$provider': typeof OauthProviderRoute
   '/about/': typeof AboutIndexRoute
   '/channel-status/': typeof ChannelStatusIndexRoute
+  '/image-studio/': typeof ImageStudioIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
@@ -512,6 +519,7 @@ export interface FileRoutesByTo {
   '/oauth/$provider': typeof OauthProviderRoute
   '/about': typeof AboutIndexRoute
   '/channel-status': typeof ChannelStatusIndexRoute
+  '/image-studio': typeof ImageStudioIndexRoute
   '/pricing': typeof PricingIndexRoute
   '/rankings': typeof RankingsIndexRoute
   '/setup': typeof SetupIndexRoute
@@ -579,6 +587,7 @@ export interface FileRoutesById {
   '/oauth/$provider': typeof OauthProviderRoute
   '/about/': typeof AboutIndexRoute
   '/channel-status/': typeof ChannelStatusIndexRoute
+  '/image-studio/': typeof ImageStudioIndexRoute
   '/pricing/': typeof PricingIndexRoute
   '/rankings/': typeof RankingsIndexRoute
   '/setup/': typeof SetupIndexRoute
@@ -645,6 +654,7 @@ export interface FileRouteTypes {
     | '/oauth/$provider'
     | '/about/'
     | '/channel-status/'
+    | '/image-studio/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
@@ -708,6 +718,7 @@ export interface FileRouteTypes {
     | '/oauth/$provider'
     | '/about'
     | '/channel-status'
+    | '/image-studio'
     | '/pricing'
     | '/rankings'
     | '/setup'
@@ -774,6 +785,7 @@ export interface FileRouteTypes {
     | '/oauth/$provider'
     | '/about/'
     | '/channel-status/'
+    | '/image-studio/'
     | '/pricing/'
     | '/rankings/'
     | '/setup/'
@@ -832,6 +844,7 @@ export interface RootRouteChildren {
   OauthProviderRoute: typeof OauthProviderRoute
   AboutIndexRoute: typeof AboutIndexRoute
   ChannelStatusIndexRoute: typeof ChannelStatusIndexRoute
+  ImageStudioIndexRoute: typeof ImageStudioIndexRoute
   PricingIndexRoute: typeof PricingIndexRoute
   RankingsIndexRoute: typeof RankingsIndexRoute
   SetupIndexRoute: typeof SetupIndexRoute
@@ -894,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: '/pricing'
       fullPath: '/pricing/'
       preLoaderRoute: typeof PricingIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image-studio/': {
+      id: '/image-studio/'
+      path: '/image-studio'
+      fullPath: '/image-studio/'
+      preLoaderRoute: typeof ImageStudioIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/channel-status/': {
@@ -1447,6 +1467,7 @@ const rootRouteChildren: RootRouteChildren = {
   OauthProviderRoute: OauthProviderRoute,
   AboutIndexRoute: AboutIndexRoute,
   ChannelStatusIndexRoute: ChannelStatusIndexRoute,
+  ImageStudioIndexRoute: ImageStudioIndexRoute,
   PricingIndexRoute: PricingIndexRoute,
   RankingsIndexRoute: RankingsIndexRoute,
   SetupIndexRoute: SetupIndexRoute,

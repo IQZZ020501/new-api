@@ -23,6 +23,7 @@ import {
   CreditCard,
   FileText,
   FlaskConical,
+  ImagePlus,
   Key,
   LayoutDashboard,
   ListTodo,
@@ -64,6 +65,11 @@ export function useSidebarData(): SidebarData {
             title: t('Playground'),
             url: '/playground',
             icon: FlaskConical,
+          },
+          {
+            title: t('Image Square'),
+            url: '/image-studio',
+            icon: ImagePlus,
           },
           {
             title: t('Chat'),
