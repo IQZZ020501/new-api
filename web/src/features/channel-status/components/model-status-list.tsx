@@ -73,10 +73,9 @@ function ModelStatusItem(props: {
   const labels = props.labels
   const health = modelHealth(row)
   const metrics = row.metrics
-  const defaultGreen = row.enabled && !metrics
-  const emptyHourColor = defaultGreen
-    ? colors.healthy
-    : 'bg-muted-foreground/15'
+  const currentHourIdle =
+    row.enabled && metrics?.hourly_success_rates.at(-1) == null
+  const emptyHourColor = row.enabled ? colors.healthy : 'bg-muted-foreground/15'
   const indicator = labels[health]
 
   const hourEntries = emptyHours.map((_, index) => {
@@ -127,7 +126,7 @@ function ModelStatusItem(props: {
               'inline-flex shrink-0 items-center gap-1.5 pt-0.5 text-xs font-medium',
               statusTextStyles[health]
             )}
-            title={defaultGreen ? labels.idle : undefined}
+            title={currentHourIdle ? labels.idle : undefined}
           >
             <span
               className={cn('size-2 shrink-0 rounded-full', colors[health])}
@@ -481,10 +480,10 @@ export function ModelStatusList(props: { snapshot: ChannelStatusSnapshot }) {
         </div>
         <p className='text-muted-foreground/85'>
           {t(
-            'Enabled models with no request samples in 24 hours default to green. Otherwise, current status is based on requests in the current hour.'
+            'For enabled models, hours without request samples default to green. Current status reflects requests in the current hour.'
           )}{' '}
           {t(
-            'Hourly success rates are healthy at 90% or above, degraded from 70% to below 90%, and unhealthy below 70%. Gray indicates no samples.'
+            'Hourly success rates are healthy at 90% or above, degraded from 70% to below 90%, and unhealthy below 70%.'
           )}
         </p>
       </footer>

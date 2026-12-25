@@ -82,7 +82,7 @@ describe('Channel status', () => {
       assert.doesNotMatch(html, /Latest channel test|\d+\.\d+%|1\.80s/)
     }
   })
-  test('keeps disabled models gray when there are no requests', () => {
+  test('keeps disabled models gray for hours without requests', () => {
     const row = { ...idle, enabled: false }
     assert.equal(modelHealth(row), 'disabled')
     const html = renderModels([row])
@@ -91,14 +91,23 @@ describe('Channel status', () => {
       (html.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? []).length,
       24
     )
+    const disabledWithRequestsHtml = renderModels([disabled])
+    assert.equal(
+      (
+        disabledWithRequestsHtml.match(
+          /rounded-\[2px\][^"]*bg-muted-foreground\/15/g
+        ) ?? []
+      ).length,
+      22
+    )
   })
-  test('grades the current hour and distinguishes a complete failure from no samples', () => {
+  test('grades the current hour and defaults enabled models without current-hour samples to healthy', () => {
     assert.equal(modelHealth(active), 'critical')
     assert.equal(modelHealth(disabled), 'disabled')
     const metrics = active.metrics
     assert.ok(metrics)
     for (const [latest, expected] of [
-      [null, 'idle'],
+      [null, 'healthy'],
       [0, 'critical'],
       [69, 'critical'],
       [70, 'degraded'],
@@ -164,12 +173,13 @@ describe('Channel status', () => {
     )
     assert.equal(
       (html.match(/rounded-\[2px\][^"]*bg-emerald-500/g) ?? []).length,
-      1
+      23
     )
     assert.equal(
       (html.match(/rounded-\[2px\][^"]*bg-muted-foreground\/15/g) ?? []).length,
-      22
+      0
     )
+    assert.match(html, /· No samples/)
   })
   test('omits personal cache rates and their notes even when the API returns them', () => {
     const html = renderModels([

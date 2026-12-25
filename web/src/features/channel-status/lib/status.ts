@@ -29,9 +29,8 @@ export type ModelHealth =
 
 export function modelHealth(row: ChannelStatusRow): ModelHealth {
   if (!row.enabled) return 'disabled'
-  if (!row.metrics) return 'healthy'
-  const rate = row.metrics.hourly_success_rates.at(-1)
-  if (rate == null) return 'idle'
+  const rate = row.metrics?.hourly_success_rates.at(-1)
+  if (rate == null) return 'healthy'
   switch (getSuccessRateLevel(rate)) {
     case 'excellent':
     case 'good':

@@ -24,7 +24,7 @@
 | API 令牌 | 创建、编辑、删除、批量读取；有效期、额度、模型、分组、IP 与指定渠道限制；按近 7/15/30 天查看各令牌消耗汇总、按天趋势与按模型分布 | `controller/token.go`、`controller/token_usage.go`、`model/token.go`、`model/token_usage.go`、`middleware/auth.go` | `features/keys/` |
 | 渠道 | 多供应商渠道、模型映射、分组、优先级、权重、多 Key、状态码映射、参数/请求头覆盖、可配置默认测试端点、按渠道跳过定时测试、自动禁用与余额测试 | `controller/channel.go`、`model/channel.go`、`model/ability.go` | `features/channels/` |
 | 模型与供应商元数据 | 模型目录、供应商元数据、缺失模型检测、上游模型同步、定价展示 | `controller/model_meta.go`、`controller/vendor_meta.go`、`controller/model_sync.go`、`model/model_meta.go` | `features/models/`、`features/pricing/` |
-| 渠道状态 | 按模型展示当前健康状态及近 24 个自然小时的实际请求性能。已启用的模型在该时段无调用样本时显示全绿。管理员还可查看没有启用渠道的模型 | `controller/channel_status.go`、`model/ability.go`、`model/channel_test_result.go`、`model/user_cache_rate.go`、`pkg/perf_metrics/` | `features/channel-status/` |
+| 渠道状态 | 按模型展示当前健康状态及近 24 个自然小时的实际请求性能。已启用的模型在无调用样本的小时默认显示绿色，悬停仍保留暂无样本提示。管理员还可查看没有启用渠道的模型 | `controller/channel_status.go`、`model/ability.go`、`model/channel_test_result.go`、`model/user_cache_rate.go`、`pkg/perf_metrics/` | `features/channel-status/` |
 | 模型部署 | io.net 连接配置、硬件/地域查询、价格预估、创建、查看、更新、延期和删除部署 | `controller/deployment.go`、`pkg/ionet/` | `features/models/` |
 | 同步转发 | Chat Completions、Completions、Responses、Responses Compact、Embeddings、Rerank、Moderations、图像、音频、Realtime | `controller/relay.go`、`relay/` | `features/playground/`、`features/chat/` |
 | 异步任务 | Midjourney、Suno、视频及其他任务型供应商的提交、查询、轮询和完成态结算 | `controller/task.go`、`controller/midjourney.go`、`service/task_polling.go`、`relay/channel/task/` | `features/usage-logs/` |
