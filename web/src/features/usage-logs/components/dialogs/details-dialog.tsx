@@ -80,6 +80,7 @@ import {
   renderAuditContent,
   serviceTierLabel,
 } from '../../lib/format'
+import { isStreamStatusError } from '../../lib/status'
 import {
   getLogTypeConfig,
   isPerCallBilling,
@@ -1197,7 +1198,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {/* Stream status details (admin only) */}
         {props.isAdmin &&
           other?.stream_status &&
-          other.stream_status.status !== 'ok' && (
+          isStreamStatusError(other.stream_status) && (
             <DetailSection label={t('Stream Status')}>
               <DetailRow
                 label={t('Status')}

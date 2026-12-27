@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { StatusBadgeProps } from '@/components/status-badge'
 
+import type { LogOtherData } from '../types'
+
 /**
  * Generic status mapping utility
  * Creates a function to map status values to labels and variants
@@ -36,4 +38,26 @@ export function createStatusMapper<T extends string>(mapping: {
       return mapping[status as T]?.variant ?? defaultVariant
     },
   }
+}
+
+/**
+ * Returns whether a stream_status entry should be surfaced as an error in
+ * usage logs. Client-initiated disconnects whose final upstream usage was
+ * reported cleanly without soft errors (for example, agent-side interrupts)
+ * are treated as completed rather than errored.
+ */
+export function isStreamStatusError(
+  streamStatus?: LogOtherData['stream_status']
+): boolean {
+  if (!streamStatus || streamStatus.status === 'ok') {
+    return false
+  }
+  if (
+    streamStatus.end_reason === 'client_gone' &&
+    streamStatus.disconnect_usage === 'reported' &&
+    (streamStatus.error_count ?? 0) === 0
+  ) {
+    return false
+  }
+  return true
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -183,4 +184,116 @@ func TestStreamDisconnectRequiresProviderUsage(t *testing.T) {
 			}
 		})
 	}
+}
+
+type cancelOnFlushWriter struct {
+	gin.ResponseWriter
+	needle string
+	seen   bool
+	cancel context.CancelFunc
+}
+
+func (w *cancelOnFlushWriter) Write(p []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(p)
+	if !w.seen && strings.Contains(string(p), w.needle) {
+		w.seen = true
+	}
+	return n, err
+}
+
+func (w *cancelOnFlushWriter) WriteString(s string) (int, error) {
+	n, err := w.ResponseWriter.WriteString(s)
+	if !w.seen && strings.Contains(s, w.needle) {
+		w.seen = true
+	}
+	return n, err
+}
+
+func (w *cancelOnFlushWriter) Flush() {
+	w.ResponseWriter.Flush()
+	if w.seen && w.cancel != nil {
+		w.cancel()
+		w.cancel = nil
+	}
+}
+
+func TestResponsesStreamClientCloseAfterCompletedEventIsNormal(t *testing.T) {
+	oldTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = oldTimeout })
+
+	const delta = `data: {"type":"response.output_text.delta","delta":"hello"}` + "\n\n"
+	const completed = `data: {"type":"response.completed","response":{"status":"completed","service_tier":"priority","usage":{"input_tokens":60,"output_tokens":40,"total_tokens":100,"input_tokens_details":{"cached_tokens":35},"output_tokens_details":{"reasoning_tokens":17}}}}` + "\n\n"
+	const errorCompleted = `data: {"type":"response.completed","error":{"message":"failed"},"response":{"status":"completed","service_tier":"priority","usage":{"input_tokens":60,"output_tokens":40,"total_tokens":100}}}` + "\n\n"
+
+	t.Run("normal completion followed by immediate client close", func(t *testing.T) {
+		c, recorder, resp, info := newResponsesChatTestContext(t, "", true)
+		ctx, cancel := context.WithCancel(c.Request.Context())
+		defer cancel()
+		c.Request = c.Request.WithContext(ctx)
+		// Simulate clients like Codex closing the HTTP stream immediately after
+		// receiving the flushed response.completed payload, before upstream EOF.
+		c.Writer = &cancelOnFlushWriter{ResponseWriter: c.Writer, needle: `"total_tokens":100`, cancel: cancel}
+		reader, writer := io.Pipe()
+		resp.Body = reader
+		defer reader.Close()
+
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			defer writer.Close()
+			_, _ = io.WriteString(writer, delta+completed)
+			// Keep upstream open briefly to simulate delayed EOF/[DONE].
+			<-ctx.Done()
+			time.Sleep(20 * time.Millisecond)
+		}()
+
+		usage, apiErr := OaiResponsesStreamHandler(c, info, resp)
+		<-done
+		require.Nil(t, apiErr)
+		require.NotNil(t, usage)
+		assert.Equal(t, 60, usage.PromptTokens)
+		assert.Equal(t, 40, usage.CompletionTokens)
+		assert.Equal(t, 35, usage.PromptTokensDetails.CachedTokens)
+		assert.Equal(t, 17, usage.ReasoningTokens())
+		assert.Equal(t, "priority", info.UpstreamServiceTier)
+		assert.True(t, info.StreamStatus.IsClientCompleted())
+		assert.True(t, info.StreamStatus.IsNormalEnd())
+		assert.Equal(t, relaycommon.StreamEndReasonDone, info.StreamStatus.EndReason)
+		assert.Nil(t, info.StreamStatus.EndError)
+		assert.Empty(t, info.StreamStatus.DisconnectUsage)
+		assert.Contains(t, recorder.Body.String(), "response.completed")
+	})
+
+	t.Run("client disconnects mid-event before flush stays client_gone", func(t *testing.T) {
+		c, _, resp, info := newResponsesChatTestContext(t, delta+completed+"data: [DONE]\n\n", true)
+		ctx, cancel := context.WithCancel(c.Request.Context())
+		defer cancel()
+		c.Request = c.Request.WithContext(ctx)
+		// Cancels on the "event: response.completed" header before the data
+		// payload is flushed to the client.
+		c.Writer = &cancelAfterWriter{ResponseWriter: c.Writer, needle: "response.completed", cancel: cancel}
+
+		usage, apiErr := OaiResponsesStreamHandler(c, info, resp)
+		require.Nil(t, apiErr)
+		require.NotNil(t, usage)
+		assert.False(t, info.StreamStatus.IsClientCompleted())
+		assert.Equal(t, relaycommon.StreamEndReasonClientGone, info.StreamStatus.EndReason)
+		assert.Equal(t, relaycommon.DisconnectUsageReported, info.StreamStatus.DisconnectUsage)
+	})
+
+	t.Run("error envelope on response.completed is not treated as normal", func(t *testing.T) {
+		c, _, resp, info := newResponsesChatTestContext(t, delta+errorCompleted+"data: [DONE]\n\n", true)
+		ctx, cancel := context.WithCancel(c.Request.Context())
+		defer cancel()
+		c.Request = c.Request.WithContext(ctx)
+		c.Writer = &cancelOnFlushWriter{ResponseWriter: c.Writer, needle: `"total_tokens":100`, cancel: cancel}
+
+		usage, apiErr := OaiResponsesStreamHandler(c, info, resp)
+		require.Nil(t, apiErr)
+		require.NotNil(t, usage)
+		assert.False(t, info.StreamStatus.IsClientCompleted())
+		assert.True(t, info.StreamStatus.HasErrors())
+		assert.Equal(t, relaycommon.StreamEndReasonClientGone, info.StreamStatus.EndReason)
+	})
 }

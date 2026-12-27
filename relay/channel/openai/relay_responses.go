@@ -135,8 +135,11 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		if reported := terminalResponsesUsage(&streamResponse, data); reported != nil {
 			finalUsage = reported
 		}
+		wroteTerminal := false
 		if c.Request.Context().Err() == nil {
-			sendResponsesStreamData(c, streamResponse, data)
+			if err := sendResponsesStreamData(c, streamResponse, data); err == nil {
+				wroteTerminal = streamResponse.Type == "response.completed" || streamResponse.Type == "response.done"
+			}
 		}
 		switch streamResponse.Type {
 		case "response.completed", "response.done":
@@ -202,12 +205,15 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 				}
 			}
 		}
+		if wroteTerminal && finalUsage != nil && !info.StreamStatus.HasErrors() {
+			info.StreamStatus.MarkClientCompleted()
+		}
 		if c.Request.Context().Err() != nil && finalUsage != nil {
 			sr.Done()
 		}
 	}, usageDrainOption())
 
-	if c.Request.Context().Err() != nil {
+	if !info.StreamStatus.IsClientCompleted() && c.Request.Context().Err() != nil {
 		return disconnectedResponsesUsage(info, finalUsage), nil
 	}
 	if !info.StreamStatus.IsNormalEnd() || info.StreamStatus.HasErrors() {

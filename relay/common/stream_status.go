@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -39,6 +40,8 @@ type StreamStatus struct {
 	endOnce   sync.Once
 	// Set by the adapter after all stream workers have stopped.
 	DisconnectUsage string
+	// Set once the terminal completion event has been written and flushed to the client.
+	clientCompleted atomic.Bool
 
 	mu         sync.Mutex
 	Errors     []StreamErrorEntry
@@ -57,6 +60,20 @@ func (s *StreamStatus) SetEndReason(reason StreamEndReason, err error) {
 		s.EndReason = reason
 		s.EndError = err
 	})
+}
+
+func (s *StreamStatus) MarkClientCompleted() {
+	if s == nil {
+		return
+	}
+	s.clientCompleted.Store(true)
+}
+
+func (s *StreamStatus) IsClientCompleted() bool {
+	if s == nil {
+		return false
+	}
+	return s.clientCompleted.Load()
 }
 
 func (s *StreamStatus) RecordError(msg string) {

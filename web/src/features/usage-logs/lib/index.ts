@@ -49,7 +49,7 @@ export {
 } from './utils'
 
 // Status mapper utilities
-export { createStatusMapper } from './status'
+export { createStatusMapper, isStreamStatusError } from './status'
 
 // Mappers
 export {

@@ -340,6 +340,10 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	case <-stopChan:
 		// EndReason already set by the goroutine that triggered stopChan
 	case <-client.Done():
+		if info.StreamStatus.IsClientCompleted() {
+			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
+			break
+		}
 		info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, client.Err())
 		if cfg.usageGrace > 0 {
 			// Never reset this deadline on data or keepalives. The original
@@ -353,9 +357,18 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	}
 
 	cleanup()
-	// The reader can reach EOF/[DONE] before a queued write notices the
-	// disconnect. Reconcile only after all workers have joined.
-	if cfg.usageGrace > 0 && client.Err() != nil && info.StreamStatus.IsNormalEnd() {
+	// If the handler already delivered the terminal completion event to the
+	// client before the client closed the connection, treat the stream as a
+	// normal completion rather than client_gone.
+	if info.StreamStatus.IsClientCompleted() {
+		if info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone ||
+			info.StreamStatus.EndReason == relaycommon.StreamEndReasonNone {
+			info.StreamStatus.EndReason = relaycommon.StreamEndReasonDone
+			info.StreamStatus.EndError = nil
+		}
+	} else if cfg.usageGrace > 0 && client.Err() != nil && info.StreamStatus.IsNormalEnd() {
+		// The reader can reach EOF/[DONE] before a queued write notices the
+		// disconnect. Reconcile only after all workers have joined.
 		info.StreamStatus.EndReason = relaycommon.StreamEndReasonClientGone
 		info.StreamStatus.EndError = client.Err()
 	}

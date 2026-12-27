@@ -105,7 +105,7 @@ OpenAI 兼容渠道可以复用 OpenAI 适配器。只有协议或认证确实�
 
 OpenAI 文本 Responses、Chat Completions 及两者互转的流式请求在客户端断开后停止下行写入，继续读取原上游连接以获取最终用量。自断开起最多等待 `STREAMING_TIMEOUT` 秒（默认 300 秒），数据和心跳均不能延长此期限。原有空闲超时及上游请求超时仍可提前结束连接。等待期间上游可能继续生成并计费。
 
-收到有效的 Responses 终态用量或 Chat 独立用量块即可提前结束。Chat 结束块若带有用量，后续独立用量块优先。原请求等待扫描和处理结束，再进入一次结算。超时或流结束仍缺用量时，记录 `disconnect_usage=missing` 并按请求 ID 对账。其他流式适配器默认在断开时立即关闭上游。
+收到有效的 Responses 终态用量或 Chat 独立用量块即可提前结束。Chat 结束块若带有用量，后续独立用量块优先。原请求等待扫描和处理结束，再进入一次结算。超时或流结束仍缺用量时，记录 `disconnect_usage=missing` 并按请求 ID 对账。原生 Responses 流式响应若已在客户端连接有效期间将无错误的终态完成事件（`response.completed` / `response.done`）及终态用量成功写回并刷新给客户端，此后客户端立即关闭连接按正常结束（`done`）记账，不覆写为 `client_gone`。其他流式适配器默认在断开时立即关闭上游。
 
 文本消费日志在 `other` 中记录生成时长 `generation_ms`，流式请求从首个响应开始计时。上游返回有效的正数思考量时写入 `reasoning_tokens`，兼容 Chat Completions 与 Responses 的输出明细。两项均用于展示，不参与额度结算。
 
