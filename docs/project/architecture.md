@@ -85,6 +85,7 @@ router -> controller -> service -> model
 - 配额数据聚合、渠道自动测试与余额更新。
 - Codex 凭证自动刷新。
 - 订阅日/周/月/自定义周期额度重置。
+- 生图广场 24 小时临时图片清理（`StartImageStudioCleanupTask`，每 10 分钟清理过期数据库记录与本地目录 `./image-studio` 下的过期/孤立文件，支持 `IMAGE_STUDIO_STORAGE_DIR` 覆盖）。
 - 上游模型变更检测。
 - Midjourney 和通用异步任务状态更新。
 - 批量数据库更新、性能采样、系统监控、pprof 和 Pyroscope。

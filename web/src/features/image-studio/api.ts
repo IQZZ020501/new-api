@@ -21,9 +21,12 @@ import { api } from '@/lib/api'
 
 import { extractApiErrorMessage, normalizeApiKey } from './lib/presets'
 import type {
+  GeneratedImageItem,
   ImageGenerationPayload,
+  ImageQualityValue,
   OpenAIImageResponse,
   OpenAIModelEntry,
+  ServerImageStudioImage,
 } from './types'
 
 export class ImageStudioApiError extends Error {
@@ -279,5 +282,250 @@ export async function downloadImageFile(
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
   } catch {
     window.open(src, '_blank', 'noopener,noreferrer')
+  }
+}
+
+export interface ImageStudioAuthContext {
+  isSignedIn: boolean
+  apiKey?: string
+}
+
+const VALID_QUALITIES = new Set<ImageQualityValue>([
+  'auto',
+  'low',
+  'medium',
+  'high',
+  'standard',
+  'hd',
+])
+
+function mapServerImageToGalleryItem(
+  raw: ServerImageStudioImage
+): GeneratedImageItem {
+  const quality = VALID_QUALITIES.has(raw.quality as ImageQualityValue)
+    ? (raw.quality as ImageQualityValue)
+    : 'auto'
+
+  return {
+    id: raw.id,
+    mode: raw.mode === 'edit' ? 'edit' : 'generate',
+    referenceCount: raw.reference_count || undefined,
+    src: raw.url,
+    mimeType: raw.mime_type || 'image/png',
+    prompt: raw.prompt,
+    revisedPrompt: raw.revised_prompt || undefined,
+    model: raw.model,
+    size: raw.size || 'auto',
+    quality,
+    outputFormat: raw.output_format || undefined,
+    background: raw.background || undefined,
+    style: raw.style || undefined,
+    durationMs: raw.duration_ms || 0,
+    createdAt: raw.created_at * 1000,
+    expiresAt: raw.expires_at * 1000,
+    persisted: true,
+  }
+}
+
+export async function fetchImageStudioHistory(
+  auth: ImageStudioAuthContext,
+  signal?: AbortSignal
+): Promise<GeneratedImageItem[]> {
+  if (auth.isSignedIn) {
+    try {
+      const res = await api.get<{
+        success?: boolean
+        data?: { items?: ServerImageStudioImage[] }
+      }>('/api/image-studio/images', {
+        signal,
+        skipErrorHandler: true,
+        skipBusinessError: true,
+      })
+      const items = res.data?.data?.items
+      return Array.isArray(items) ? items.map(mapServerImageToGalleryItem) : []
+    } catch {
+      return []
+    }
+  }
+
+  const cleanedKey = normalizeApiKey(auth.apiKey || '')
+  if (!cleanedKey) return []
+
+  try {
+    const response = await fetch('/api/image-studio/images', {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${cleanedKey}`,
+      },
+      signal,
+    })
+    if (!response.ok) return []
+    const body = (await parseResponseBody(response)) as {
+      success?: boolean
+      data?: { items?: ServerImageStudioImage[] }
+    } | null
+    const items = body?.data?.items
+    return Array.isArray(items) ? items.map(mapServerImageToGalleryItem) : []
+  } catch {
+    return []
+  }
+}
+
+async function buildPersistImageFormData(
+  item: GeneratedImageItem
+): Promise<FormData | null> {
+  try {
+    const response = await fetch(item.src)
+    if (!response.ok) return null
+    const blob = await response.blob()
+    if (blob.size <= 0) return null
+
+    let ext = 'png'
+    if (item.mimeType === 'image/jpeg') {
+      ext = 'jpg'
+    } else if (item.mimeType === 'image/webp') {
+      ext = 'webp'
+    }
+    const formData = new FormData()
+    formData.append('image', blob, `image.${ext}`)
+    formData.append('mode', item.mode)
+    if (item.referenceCount && item.referenceCount > 0) {
+      formData.append('reference_count', String(item.referenceCount))
+    }
+    formData.append('model', item.model)
+    formData.append('prompt', item.prompt)
+    if (item.revisedPrompt) {
+      formData.append('revised_prompt', item.revisedPrompt)
+    }
+    formData.append('size', item.size)
+    formData.append('quality', item.quality)
+    if (item.outputFormat) {
+      formData.append('output_format', item.outputFormat)
+    }
+    if (item.background) {
+      formData.append('background', item.background)
+    }
+    if (item.style) {
+      formData.append('style', item.style)
+    }
+    formData.append('duration_ms', String(Math.max(0, Math.round(item.durationMs))))
+    return formData
+  } catch {
+    return null
+  }
+}
+
+export async function saveImageStudioImage(
+  auth: ImageStudioAuthContext,
+  item: GeneratedImageItem
+): Promise<GeneratedImageItem | null> {
+  const formData = await buildPersistImageFormData(item)
+  if (!formData) return null
+
+  if (auth.isSignedIn) {
+    try {
+      const res = await api.post<{
+        success?: boolean
+        data?: ServerImageStudioImage
+      }>('/api/image-studio/images', formData, {
+        skipErrorHandler: true,
+        skipBusinessError: true,
+      })
+      return res.data?.success && res.data.data
+        ? mapServerImageToGalleryItem(res.data.data)
+        : null
+    } catch {
+      return null
+    }
+  }
+
+  const cleanedKey = normalizeApiKey(auth.apiKey || '')
+  if (!cleanedKey) return null
+
+  try {
+    const response = await fetch('/api/image-studio/images', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${cleanedKey}`,
+      },
+      body: formData,
+    })
+    if (!response.ok) return null
+    const body = (await parseResponseBody(response)) as {
+      success?: boolean
+      data?: ServerImageStudioImage
+    } | null
+    return body?.success && body.data
+      ? mapServerImageToGalleryItem(body.data)
+      : null
+  } catch {
+    return null
+  }
+}
+
+export async function deleteImageStudioImage(
+  auth: ImageStudioAuthContext,
+  id: string
+): Promise<boolean> {
+  const url = `/api/image-studio/images/${encodeURIComponent(id)}`
+  if (auth.isSignedIn) {
+    try {
+      const res = await api.delete<{ success?: boolean }>(url, {
+        skipErrorHandler: true,
+        skipBusinessError: true,
+      })
+      return Boolean(res.data?.success)
+    } catch {
+      return false
+    }
+  }
+
+  const cleanedKey = normalizeApiKey(auth.apiKey || '')
+  if (!cleanedKey) return false
+
+  try {
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${cleanedKey}`,
+      },
+    })
+    return response.ok
+  } catch {
+    return false
+  }
+}
+
+export async function clearImageStudioHistory(
+  auth: ImageStudioAuthContext
+): Promise<boolean> {
+  if (auth.isSignedIn) {
+    try {
+      const res = await api.delete<{ success?: boolean }>(
+        '/api/image-studio/images',
+        {
+          skipErrorHandler: true,
+          skipBusinessError: true,
+        }
+      )
+      return Boolean(res.data?.success)
+    } catch {
+      return false
+    }
+  }
+
+  const cleanedKey = normalizeApiKey(auth.apiKey || '')
+  if (!cleanedKey) return false
+
+  try {
+    const response = await fetch('/api/image-studio/images', {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${cleanedKey}`,
+      },
+    })
+    return response.ok
+  } catch {
+    return false
   }
 }

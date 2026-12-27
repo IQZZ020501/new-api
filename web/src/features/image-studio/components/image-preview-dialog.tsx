@@ -166,6 +166,16 @@ export function ImagePreviewDialog(props: ImagePreviewDialogProps) {
                           {formatDuration(item.durationMs)}
                         </dd>
                       </div>
+                      {item.expiresAt && (
+                        <div className='flex items-center justify-between gap-3 px-3 py-2'>
+                          <dt className='text-muted-foreground'>
+                            {t('Expires at')}
+                          </dt>
+                          <dd className='text-foreground font-medium tabular-nums'>
+                            {new Date(item.expiresAt).toLocaleString()}
+                          </dd>
+                        </div>
+                      )}
                     </dl>
                   </div>
                 </div>

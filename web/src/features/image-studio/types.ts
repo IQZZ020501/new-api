@@ -145,6 +145,28 @@ export interface GeneratedImageItem {
   style?: string
   durationMs: number
   createdAt: number
+  expiresAt?: number
+  persisted?: boolean
+}
+
+export interface ServerImageStudioImage {
+  id: string
+  mode: ImageStudioMode
+  reference_count?: number
+  url: string
+  mime_type: string
+  prompt: string
+  revised_prompt?: string
+  model: string
+  size: string
+  quality: string
+  output_format?: string
+  background?: string
+  style?: string
+  duration_ms: number
+  file_size: number
+  created_at: number
+  expires_at: number
 }
 
 export interface PromptInspiration {

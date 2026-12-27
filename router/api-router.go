@@ -348,6 +348,15 @@ func SetApiRouter(router *gin.Engine) {
 			taskRoute.GET("/", middleware.AdminAuth(), controller.GetAllTask)
 		}
 
+		imageStudioRoute := apiRouter.Group("/image-studio")
+		imageStudioRoute.Use(middleware.TokenOrUserAuth())
+		{
+			imageStudioRoute.GET("/images", controller.ListImageStudioImages)
+			imageStudioRoute.POST("/images", controller.SaveImageStudioImage)
+			imageStudioRoute.DELETE("/images", controller.ClearImageStudioImages)
+			imageStudioRoute.DELETE("/images/:id", controller.DeleteImageStudioImage)
+		}
+
 		vendorRoute := apiRouter.Group("/vendors")
 		vendorRoute.Use(middleware.AdminAuth())
 		{
@@ -398,5 +407,13 @@ func SetApiRouter(router *gin.Engine) {
 			deploymentsRoute.POST("/:id/extend", controller.ExtendDeployment)
 			deploymentsRoute.DELETE("/:id", controller.DeleteDeployment)
 		}
+	}
+
+	// Serve persisted Image Studio files without gzip compression; access is
+	// authorized via per-image random token and expires automatically after 24h.
+	imageStudioFileRoute := router.Group("/api/image-studio")
+	imageStudioFileRoute.Use(middleware.RouteTag("api"), middleware.GlobalWebRateLimit())
+	{
+		imageStudioFileRoute.GET("/images/:id/file", controller.GetImageStudioImageFile)
 	}
 }

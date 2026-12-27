@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
+  Clock,
   Copy,
   Download,
   Expand,
@@ -88,8 +89,8 @@ export function ImageGallery(props: ImageGalleryProps) {
 
   return (
     <section className='space-y-4'>
-      <div className='flex items-center justify-between gap-3'>
-        <div className='flex items-center gap-2'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div className='flex flex-wrap items-center gap-2'>
           <h2 className='text-foreground text-base font-semibold tracking-tight'>
             {t('Creation Gallery')}
           </h2>
@@ -98,6 +99,10 @@ export function ImageGallery(props: ImageGalleryProps) {
               {props.items.length}
             </span>
           )}
+          <span className='text-muted-foreground inline-flex items-center gap-1 text-xs'>
+            <Clock className='size-3.5 shrink-0' aria-hidden='true' />
+            {t('Saved on server for 24h')}
+          </span>
         </div>
         {props.items.length > 0 && (
           <Button

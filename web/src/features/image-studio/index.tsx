@@ -31,13 +31,17 @@ import type { PricingModel } from '@/features/pricing/types'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
+  clearImageStudioHistory,
+  deleteImageStudioImage,
   downloadImageFile,
   editImagesWithApiKey,
+  fetchImageStudioHistory,
   fetchModelsByApiKey,
   fetchOptionalPricing,
   generateImagesWithApiKey,
   imageSrcToFile,
   ImageStudioApiError,
+  saveImageStudioImage,
 } from './api'
 import { ApiKeySelector } from './components/api-key-selector'
 import { ImageGallery } from './components/image-gallery'
@@ -125,6 +129,11 @@ export function ImageStudio() {
 
   const verifyAbortRef = useRef<AbortController | null>(null)
   const generateAbortRef = useRef<AbortController | null>(null)
+  const historyAbortRef = useRef<AbortController | null>(null)
+  const deletedLocalIdsRef = useRef<Set<string>>(new Set())
+  const clearedAtRef = useRef<number>(0)
+  const galleryRef = useRef<GeneratedImageItem[]>(gallery)
+  galleryRef.current = gallery
   const referenceImagesRef = useRef<ReferenceImageFile[]>(referenceImages)
   referenceImagesRef.current = referenceImages
   const maskImageRef = useRef<ReferenceImageFile | null>(maskImage)
@@ -247,6 +256,7 @@ export function ImageStudio() {
     return () => {
       verifyAbortRef.current?.abort()
       generateAbortRef.current?.abort()
+      historyAbortRef.current?.abort()
       for (const item of referenceImagesRef.current) {
         URL.revokeObjectURL(item.previewUrl)
       }
@@ -255,6 +265,46 @@ export function ImageStudio() {
       }
     }
   }, [])
+
+  // Restore 24-hour server-persisted gallery when signed in, or after an
+  // unauthenticated user verifies an API key.
+  useEffect(() => {
+    const cleanedKey = normalizeApiKey(apiKey)
+    const canFetchWithKey = !isSignedIn && keyModels !== null && cleanedKey.length > 0
+    if (!isSignedIn && !canFetchWithKey) {
+      return
+    }
+
+    historyAbortRef.current?.abort()
+    const controller = new AbortController()
+    historyAbortRef.current = controller
+
+    void fetchImageStudioHistory(
+      { isSignedIn, apiKey: cleanedKey },
+      controller.signal
+    ).then((serverItems) => {
+      if (controller.signal.aborted) return
+      const now = Date.now()
+      const activeServerItems = serverItems.filter(
+        (item) => !item.expiresAt || item.expiresAt > now
+      )
+      setGallery((prev) => {
+        const unsavedLocal = prev.filter((item) => !item.persisted)
+        const seenIds = new Set(unsavedLocal.map((item) => item.id))
+        const merged = [...unsavedLocal]
+        for (const item of activeServerItems) {
+          if (seenIds.has(item.id)) continue
+          seenIds.add(item.id)
+          merged.push(item)
+        }
+        return merged.sort((a, b) => b.createdAt - a.createdAt)
+      })
+    })
+
+    return () => {
+      controller.abort()
+    }
+  }, [apiKey, isSignedIn, keyModels, user?.id])
 
   // Elapsed timer while generating
   useEffect(() => {
@@ -627,6 +677,35 @@ export function ImageStudio() {
       toast.success(
         t('Generated {{count}} image(s)', { count: createdImages.length })
       )
+
+      // Persist generated images on server for 24 hours in the background so
+      // refreshing the page restores the gallery.
+      const persistAuth = { isSignedIn, apiKey: cleanedKey }
+      const batchStartedAt = Date.now()
+      void Promise.all(
+        createdImages.map(async (localItem) => {
+          const saved = await saveImageStudioImage(persistAuth, localItem)
+          if (!saved) return
+
+          // If the user already deleted or cleared this item while uploading,
+          // remove the newly saved server copy instead of re-inserting it.
+          if (
+            deletedLocalIdsRef.current.has(localItem.id) ||
+            clearedAtRef.current >= batchStartedAt
+          ) {
+            deletedLocalIdsRef.current.delete(localItem.id)
+            void deleteImageStudioImage(persistAuth, saved.id)
+            return
+          }
+
+          setGallery((prev) =>
+            prev.map((item) => (item.id === localItem.id ? saved : item))
+          )
+          setPreviewItem((prev) =>
+            prev?.id === localItem.id ? saved : prev
+          )
+        })
+      )
     } catch (err) {
       if (controller.signal.aborted) {
         toast.info(t('Image generation cancelled'))
@@ -720,15 +799,41 @@ export function ImageStudio() {
   }
 
   const handleDeleteItem = (id: string) => {
+    const target = galleryRef.current.find((item) => item.id === id)
+    if (!target?.persisted) {
+      deletedLocalIdsRef.current.add(id)
+    }
     setGallery((prev) => prev.filter((item) => item.id !== id))
     if (previewItem?.id === id) {
       setPreviewItem(null)
     }
+    if (target?.persisted) {
+      void deleteImageStudioImage(
+        { isSignedIn, apiKey: normalizeApiKey(apiKey) },
+        id
+      ).then((ok) => {
+        if (!ok) {
+          toast.error(t('Failed to delete image from server'))
+        }
+      })
+    }
   }
 
   const handleClearGallery = () => {
+    const hadPersisted = galleryRef.current.some((item) => item.persisted)
+    clearedAtRef.current = Date.now()
     setGallery([])
     setPreviewItem(null)
+    if (hadPersisted || isSignedIn || normalizeApiKey(apiKey).length > 0) {
+      void clearImageStudioHistory({
+        isSignedIn,
+        apiKey: normalizeApiKey(apiKey),
+      }).then((ok) => {
+        if (!ok && hadPersisted) {
+          toast.error(t('Failed to clear gallery on server'))
+        }
+      })
+    }
   }
 
   const effectiveSize = sanitizeSizeInput(customSize || size) || 'auto'
