@@ -600,10 +600,11 @@ export function ImageStudio() {
     const startedAt = Date.now()
     const currentMode = mode
     const refCount = referenceImages.length
+    const submittedPrompt = prompt
 
     const generationParams = {
       model,
-      prompt,
+      prompt: submittedPrompt,
       size,
       customSize,
       quality,
@@ -613,6 +614,7 @@ export function ImageStudio() {
       style,
     }
     const payload = buildImageGenerationPayload(generationParams)
+    setPrompt('')
 
     try {
       const response =
@@ -669,6 +671,7 @@ export function ImageStudio() {
           'The model returned no image data. Please try adjusting your prompt or parameters.'
         )
         setGenerationError(emptyMsg)
+        setPrompt((current) => (current === '' ? submittedPrompt : current))
         toast.error(emptyMsg)
         return
       }
@@ -708,6 +711,7 @@ export function ImageStudio() {
       )
     } catch (err) {
       if (controller.signal.aborted) {
+        setPrompt((current) => (current === '' ? submittedPrompt : current))
         toast.info(t('Image generation cancelled'))
         return
       }
@@ -716,6 +720,7 @@ export function ImageStudio() {
           ? err.message
           : t('Image generation failed')
       setGenerationError(message)
+      setPrompt((current) => (current === '' ? submittedPrompt : current))
       toast.error(message)
     } finally {
       if (!controller.signal.aborted) {
