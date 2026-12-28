@@ -28,7 +28,7 @@ import type { UsageLog } from './data/schema'
 /**
  * Log category for different log types
  */
-export type LogCategory = 'common' | 'drawing' | 'task'
+export type LogCategory = 'common' | 'audit' | 'drawing' | 'task'
 
 // ============================================================================
 // Filter Types
@@ -330,6 +330,7 @@ export interface GetLogsParams {
   p?: number
   page_size?: number
   type?: number
+  category?: 'usage' | 'audit'
   username?: string
   token_name?: string
   model_name?: string

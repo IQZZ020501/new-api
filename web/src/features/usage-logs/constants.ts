@@ -91,20 +91,51 @@ export const LOG_TYPES = [
   { value: 7, label: 'Login', color: 'teal' },
 ] as const
 
+export const USAGE_LOG_TYPE_VALUES = [
+  LOG_TYPE_ENUM.CONSUME,
+  LOG_TYPE_ENUM.ERROR,
+  LOG_TYPE_ENUM.REFUND,
+] as const
+
+export const AUDIT_LOG_TYPE_VALUES = [
+  LOG_TYPE_ENUM.MANAGE,
+  LOG_TYPE_ENUM.LOGIN,
+  LOG_TYPE_ENUM.SYSTEM,
+  LOG_TYPE_ENUM.TOPUP,
+] as const
+
+/**
+ * Log types for Usage Logs filter (API calls & call billing only)
+ */
+export const USAGE_LOG_TYPE_FILTERS = [
+  { label: 'All Types', value: LOG_TYPE_ALL_VALUE },
+  ...LOG_TYPES.filter((type) =>
+    (USAGE_LOG_TYPE_VALUES as readonly number[]).includes(type.value)
+  ).map((type) => ({
+    label: type.label,
+    value: String(type.value),
+  })),
+] as const
+
+/**
+ * Log types for Audit Logs filter (login, management, system, top-up operations)
+ */
+export const AUDIT_LOG_TYPE_FILTERS = [
+  { label: 'All Types', value: LOG_TYPE_ALL_VALUE },
+  ...LOG_TYPES.filter((type) =>
+    (AUDIT_LOG_TYPE_VALUES as readonly number[]).includes(type.value)
+  ).map((type) => ({
+    label: type.label,
+    value: String(type.value),
+  })),
+] as const
+
 /**
  * Log types for DataTableToolbar filters (single select mode)
  * Backend treats type=0 as "all logs" in list/stat endpoints, so the filter
  * must not expose the display-only "Unknown" label for that value.
  */
-export const LOG_TYPE_FILTERS = [
-  { label: 'All Types', value: LOG_TYPE_ALL_VALUE },
-  ...LOG_TYPES.filter((type) => type.value !== LOG_TYPE_ENUM.UNKNOWN).map(
-    (type) => ({
-      label: type.label,
-      value: String(type.value),
-    })
-  ),
-] as const
+export const LOG_TYPE_FILTERS = USAGE_LOG_TYPE_FILTERS
 
 // ============================================================================
 // Drawing Logs (MjProxy) Constants
@@ -326,6 +357,7 @@ export const TASK_PLATFORM_MAPPINGS: Record<string, StatusMapping> = {
  */
 export const LOG_CATEGORY_LABELS: Record<LogCategory, string> = {
   common: 'Common',
+  audit: 'Audit',
   drawing: 'Drawing',
   task: 'Task',
 }

@@ -91,6 +91,28 @@ const (
 	LogTypeLogin   = 7
 )
 
+const (
+	LogCategoryAll   = ""
+	LogCategoryUsage = "usage"
+	LogCategoryAudit = "audit"
+)
+
+var (
+	UsageLogTypes = []int{LogTypeConsume, LogTypeError, LogTypeRefund}
+	AuditLogTypes = []int{LogTypeTopup, LogTypeManage, LogTypeSystem, LogTypeLogin}
+)
+
+func ResolveLogCategoryTypes(category string) []int {
+	switch strings.ToLower(strings.TrimSpace(category)) {
+	case LogCategoryUsage:
+		return UsageLogTypes
+	case LogCategoryAudit:
+		return AuditLogTypes
+	default:
+		return nil
+	}
+}
+
 const ChannelTestLogLabel = "模型测试"
 
 func excludeChannelTestLogs(tx *gorm.DB, tokenNameColumn string, includeModelTest bool) *gorm.DB {
@@ -478,6 +500,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 type LogFilter struct {
 	UserID                                *int
 	LogType                               int
+	LogTypes                              []int
 	StartTimestamp, EndTimestamp          int64
 	ModelName, Username, TokenName, Group string
 	Channel                               int
@@ -489,6 +512,9 @@ func (f LogFilter) query(tx *gorm.DB) (*gorm.DB, error) {
 	var err error
 	if f.UserID != nil {
 		tx = tx.Where("logs.user_id = ?", *f.UserID)
+	}
+	if len(f.LogTypes) > 0 {
+		tx = tx.Where("logs.type IN ?", f.LogTypes)
 	}
 	if f.LogType != LogTypeUnknown {
 		tx = tx.Where("logs.type = ?", f.LogType)
@@ -528,6 +554,10 @@ func GetAllLogs(logType int, startTimestamp int64, endTimestamp int64, modelName
 	filter := LogFilter{LogType: logType, StartTimestamp: startTimestamp, EndTimestamp: endTimestamp,
 		ModelName: modelName, Username: username, TokenName: tokenName, Group: group, Channel: channel,
 		RequestID: requestId, UpstreamRequestID: upstreamRequestId, IncludeModelTest: includeModelTest}
+	return GetAllLogsWithFilter(filter, startIdx, num)
+}
+
+func GetAllLogsWithFilter(filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
 	tx, err := filter.query(LOG_DB)
 	if err != nil {
 		return nil, 0, err
@@ -597,6 +627,10 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 	filter := LogFilter{UserID: &userId, LogType: logType, StartTimestamp: startTimestamp, EndTimestamp: endTimestamp,
 		ModelName: modelName, TokenName: tokenName, Group: group, RequestID: requestId,
 		UpstreamRequestID: upstreamRequestId, IncludeModelTest: true}
+	return GetUserLogsWithFilter(filter, startIdx, num)
+}
+
+func GetUserLogsWithFilter(filter LogFilter, startIdx int, num int) (logs []*Log, total int64, err error) {
 	tx, err := filter.query(LOG_DB)
 	if err != nil {
 		return nil, 0, err

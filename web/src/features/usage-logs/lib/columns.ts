@@ -21,6 +21,7 @@ For commercial licensing, please contact support@quantumnous.com
  */
 import type { ColumnDef } from '@tanstack/react-table'
 
+import { useAuditLogsColumns } from '../components/columns/audit-logs-columns'
 import { useCommonLogsColumns } from '../components/columns/common-logs-columns'
 import { useDrawingLogsColumns } from '../components/columns/drawing-logs-columns'
 import { useTaskLogsColumns } from '../components/columns/task-logs-columns'
@@ -36,12 +37,15 @@ export function useColumnsByCategory(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): ColumnDef<any>[] {
   const commonColumns = useCommonLogsColumns(isAdmin)
+  const auditColumns = useAuditLogsColumns(isAdmin)
   const drawingColumns = useDrawingLogsColumns(isAdmin)
   const taskColumns = useTaskLogsColumns(isAdmin)
 
   switch (logCategory) {
     case 'common':
       return commonColumns
+    case 'audit':
+      return auditColumns
     case 'drawing':
       return drawingColumns
     case 'task':

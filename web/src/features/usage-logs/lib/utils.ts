@@ -88,6 +88,20 @@ export function getDefaultTimeRange(): { start: Date; end: Date } {
 }
 
 /**
+ * Default time range for Audit Logs: last 7 local calendar days through today 23:59:59.999.
+ */
+export function getDefaultAuditTimeRange(): { start: Date; end: Date } {
+  const now = new Date()
+  const start = new Date(now)
+  start.setDate(start.getDate() - 6)
+  start.setHours(0, 0, 0, 0)
+  const end = new Date(now)
+  end.setHours(23, 59, 59, 999)
+
+  return { start, end }
+}
+
+/**
  * Convert milliseconds timestamp to seconds for API
  */
 function timestampToSeconds(ms: number): number {
@@ -160,8 +174,16 @@ export function buildApiParams(config: {
   searchParams: Record<string, unknown>
   columnFilters?: Array<{ id: string; value: unknown }>
   isAdmin: boolean
+  category?: 'usage' | 'audit'
 }): GetLogsParams {
-  const { page, pageSize, searchParams, columnFilters = [], isAdmin } = config
+  const {
+    page,
+    pageSize,
+    searchParams,
+    columnFilters = [],
+    isAdmin,
+    category,
+  } = config
 
   // Helper to process type parameter (single value from array)
   const processType = (value: unknown): number | undefined => {
@@ -183,6 +205,7 @@ export function buildApiParams(config: {
   const params: GetLogsParams = {
     p: page,
     page_size: pageSize,
+    ...(category ? { category } : {}),
     ...(searchParams.type ? { type: processType(searchParams.type) } : {}),
     ...(searchParams.model ? { model_name: String(searchParams.model) } : {}),
     ...(searchParams.token ? { token_name: String(searchParams.token) } : {}),
@@ -249,13 +272,14 @@ export async function fetchLogsByCategory(
   const { logCategory, isAdmin, page, pageSize, searchParams, columnFilters } =
     config
 
-  if (logCategory === 'common') {
+  if (logCategory === 'common' || logCategory === 'audit') {
     const params = buildApiParams({
       page,
       pageSize,
       searchParams,
       columnFilters,
       isAdmin,
+      category: logCategory === 'audit' ? 'audit' : 'usage',
     })
     return isAdmin ? await getAllLogs(params) : await getUserLogs(params)
   }

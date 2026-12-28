@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { ColumnDef } from '@tanstack/react-table'
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -40,8 +40,13 @@ import {
 } from '../constants'
 import { useColumnsByCategory } from '../lib/columns'
 import { parseLogOther } from '../lib/format'
-import { fetchLogsByCategory, getDefaultTimeRange } from '../lib/utils'
+import {
+  fetchLogsByCategory,
+  getDefaultAuditTimeRange,
+  getDefaultTimeRange,
+} from '../lib/utils'
 import type { LogCategory } from '../types'
+import { AuditLogsFilterBar } from './audit-logs-filter-bar'
 import { CommonLogsFilterBar } from './common-logs-filter-bar'
 import { TaskLogsFilterBar } from './task-logs-filter-bar'
 import { UsageLogsMobileList } from './usage-logs-mobile-card'
@@ -82,17 +87,19 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   const userId = useAuthStore((state) => state.auth.user?.id)
   const search = route.useSearch()
   const [today, setToday] = useState(getDefaultTimeRange)
+  const [auditRange, setAuditRange] = useState(getDefaultAuditTimeRange)
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => setToday(getDefaultTimeRange()),
-      today.end.getTime() + 1 - Date.now()
-    )
+    const timer = window.setTimeout(() => {
+      setToday(getDefaultTimeRange())
+      setAuditRange(getDefaultAuditTimeRange())
+    }, today.end.getTime() + 1 - Date.now())
     return () => window.clearTimeout(timer)
   }, [today])
+  const defaultRange = logCategory === 'audit' ? auditRange : today
   const searchParams = {
     ...search,
-    startTime: search.startTime ?? today.start.getTime(),
-    endTime: search.endTime ?? today.end.getTime(),
+    startTime: search.startTime ?? defaultRange.start.getTime(),
+    endTime: search.endTime ?? defaultRange.end.getTime(),
   }
 
   const {
@@ -197,6 +204,15 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
   })
 
   const isCommon = logCategory === 'common'
+  const isAudit = logCategory === 'audit'
+  let toolbar: ReactNode
+  if (isCommon) {
+    toolbar = <CommonLogsFilterBar table={table} today={today} />
+  } else if (isAudit) {
+    toolbar = <AuditLogsFilterBar table={table} defaultRange={auditRange} />
+  } else {
+    toolbar = <TaskLogsFilterBar table={table} logCategory={logCategory} />
+  }
 
   return (
     <DataTablePage
@@ -205,9 +221,13 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
       isLoading={isLoadingData}
       isFetching={isFetching}
       emptyTitle={t('No Logs Found')}
-      emptyDescription={t(
-        'No usage logs available. Logs will appear here once API calls are made.'
-      )}
+      emptyDescription={
+        isAudit
+          ? t('No audit logs found for the selected time range and filters.')
+          : t(
+              'No usage logs available. Logs will appear here once API calls are made.'
+            )
+      }
       skeletonKeyPrefix='usage-log-skeleton'
       applyHeaderSize
       tableClassName={cn(
@@ -217,16 +237,17 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
         <UsageLogsMobileList
           table={table}
           isLoading={isLoadingData}
+          emptyDescription={
+            isAudit
+              ? t(
+                  'No audit logs found for the selected time range and filters.'
+                )
+              : undefined
+          }
           logCategory={logCategory}
         />
       }
-      toolbar={
-        isCommon ? (
-          <CommonLogsFilterBar table={table} today={today} />
-        ) : (
-          <TaskLogsFilterBar table={table} logCategory={logCategory} />
-        )
-      }
+      toolbar={toolbar}
       renderRow={(row) => {
         const logType = (row.original as Record<string, unknown>).type as
           | number
@@ -247,7 +268,7 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
             key={row.id}
             row={row}
             className={cn('transition-colors', tintClass)}
-            getColumnClassName={() => (isCommon ? 'py-2' : 'py-3.5')}
+            getColumnClassName={() => (isCommon || isAudit ? 'py-2' : 'py-3.5')}
           />
         )
       }}

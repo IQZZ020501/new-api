@@ -32,6 +32,7 @@ import {
   ServerCog,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Ticket,
   TrendingUp,
   User,
@@ -101,6 +102,11 @@ export function useSidebarData(): SidebarData {
             title: t('Usage Logs'),
             url: '/usage-logs/common',
             icon: FileText,
+          },
+          {
+            title: t('Audit Logs'),
+            url: '/usage-logs/audit',
+            icon: ShieldCheck,
           },
           {
             title: t('Task Logs'),

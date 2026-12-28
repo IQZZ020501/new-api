@@ -58,19 +58,24 @@ export const Route = createFileRoute('/_authenticated/usage-logs/$section')({
         params: { section: USAGE_LOGS_DEFAULT_SECTION },
       })
     }
-    // type/includeModelTest 仅 common 使用，非 common 时清掉 URL 参数
+    // type 仅 common/audit 使用，includeModelTest 仅 common 使用
     const hasTypeSearch = Array.isArray(search?.type)
       ? search.type.length > 0
       : search?.type != null && search.type !== ''
     const hasModelTestSearch = search?.includeModelTest != null
-    if (params.section !== 'common' && (hasTypeSearch || hasModelTestSearch)) {
+    const stripType =
+      params.section !== 'common' &&
+      params.section !== 'audit' &&
+      hasTypeSearch
+    const stripModelTest = params.section !== 'common' && hasModelTestSearch
+    if (stripType || stripModelTest) {
       throw redirect({
         to: '/usage-logs/$section',
         params: { section: params.section },
         search: {
           ...search,
-          type: undefined,
-          includeModelTest: undefined,
+          ...(stripType ? { type: undefined } : {}),
+          ...(stripModelTest ? { includeModelTest: undefined } : {}),
         },
         replace: true,
       })

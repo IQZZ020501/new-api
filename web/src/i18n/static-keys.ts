@@ -483,6 +483,7 @@ export const STATIC_I18N_KEYS = [
   'API token management',
   'Usage Logs',
   'API usage records',
+  'Audit Logs',
   'Drawing Logs',
   'Drawing task records',
   'Task Logs',

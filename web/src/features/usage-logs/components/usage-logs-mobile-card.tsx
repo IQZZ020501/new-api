@@ -473,6 +473,32 @@ function DrawingLogsCard<TData>({
   )
 }
 
+function AuditLogsCard<TData>({
+  cells,
+}: {
+  cells: Map<string, Cell<TData, unknown>>
+}) {
+  const { t } = useTranslation()
+
+  return (
+    <div className='space-y-2'>
+      <div className='flex min-w-0 items-center justify-between gap-2'>
+        <CompactCell cell={cells.get('created_at')} />
+        <CompactCell cell={cells.get('type')} className='shrink-0' />
+      </div>
+      <div className='grid grid-cols-2 gap-1.5'>
+        <SummaryField label={t('User')} cell={cells.get('username')} />
+        <SummaryField label={t('IP')} cell={cells.get('ip')} />
+        <SummaryField
+          label={t('Details')}
+          cell={cells.get('content')}
+          className='col-span-2 bg-transparent px-0 py-0'
+        />
+      </div>
+    </div>
+  )
+}
+
 export function UsageLogsMobileList<TData>({
   table,
   isLoading = false,
@@ -530,6 +556,7 @@ export function UsageLogsMobileList<TData>({
             )}
           >
             {logCategory === 'common' && <CommonLogsCard cells={cells} />}
+            {logCategory === 'audit' && <AuditLogsCard cells={cells} />}
             {logCategory === 'task' && <TaskLogsCard cells={cells} />}
             {logCategory === 'drawing' && <DrawingLogsCard cells={cells} />}
           </div>
