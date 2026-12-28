@@ -36,17 +36,7 @@ function hashString(input: string): string {
   return hash.toString(36)
 }
 
-/**
- * Generate a unique key for an announcement
- * Prefer backend id, fall back to a content hash so edits register
- */
-function getAnnouncementKey(item: Record<string, unknown>): string {
-  if (!item) return ''
-
-  if (item.id !== undefined && item.id !== null) {
-    return `id:${item.id}`
-  }
-
+function getAnnouncementFingerprint(item: Record<string, unknown>): string {
   const fingerprint = JSON.stringify({
     publishDate: (item?.publishDate as string) || '',
     content: ((item?.content as string) || '').trim(),
@@ -55,7 +45,33 @@ function getAnnouncementKey(item: Record<string, unknown>): string {
     title: ((item?.title as string) || '').trim(),
     link: ((item?.link as string) || '').trim(),
   })
-  return `hash:${hashString(fingerprint)}`
+  return hashString(fingerprint)
+}
+
+/**
+ * Generate a unique key for an announcement
+ * Prefer backend id, fall back to a content hash so edits register
+ */
+export function getAnnouncementKey(item: Record<string, unknown>): string {
+  if (!item) return ''
+
+  if (item.id !== undefined && item.id !== null) {
+    return `id:${item.id}`
+  }
+
+  return `hash:${getAnnouncementFingerprint(item)}`
+}
+
+/**
+ * Generate a per-user popup dismissal key that updates if the announcement content changes
+ */
+export function getAnnouncementPopupKey(
+  userId: string | number,
+  item: Record<string, unknown>
+): string {
+  const baseKey = getAnnouncementKey(item)
+  if (!baseKey) return ''
+  return `user:${userId}:${baseKey}:${getAnnouncementFingerprint(item)}`
 }
 
 /**
@@ -82,10 +98,16 @@ export function useNotifications() {
   // Fetch Announcements from status
   const { status, loading: statusLoading } = useStatus()
   const announcementsEnabled = status?.announcements_enabled ?? false
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const announcements: Record<string, unknown>[] = announcementsEnabled
-    ? ((status?.announcements || []) as Record<string, unknown>[]).slice(0, 20)
-    : []
+  const announcements = useMemo<Record<string, unknown>[]>(
+    () =>
+      announcementsEnabled
+        ? ((status?.announcements || []) as Record<string, unknown>[]).slice(
+            0,
+            20
+          )
+        : [],
+    [announcementsEnabled, status?.announcements]
+  )
 
   // Notification store
   const {

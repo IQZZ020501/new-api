@@ -19,7 +19,14 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import type { Table as TanstackTable } from '@tanstack/react-table'
-import { BarChart3, Copy, Database, KeyRound, Link2 } from 'lucide-react'
+import {
+  BarChart3,
+  ChevronDown,
+  Copy,
+  Database,
+  KeyRound,
+  Link2,
+} from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -40,7 +47,13 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useApiInfo } from '@/features/dashboard/hooks/use-status-data'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { formatQuota } from '@/lib/format'
@@ -379,8 +392,25 @@ export function ApiKeysTable() {
   })
 
   const { copyToClipboard } = useCopyToClipboard({ notify: false })
-  const baseUrl =
+  const { items: apiInfoItems } = useApiInfo()
+  const formatApiBaseUrl = (rawUrl: string) => {
+    const trimmed = rawUrl.trim().replace(/\/+$/, '')
+    if (!trimmed) return '/v1'
+    return trimmed.endsWith('/v1') ? trimmed : `${trimmed}/v1`
+  }
+  const configuredRoutes = useMemo(
+    () =>
+      apiInfoItems
+        .filter((item) => Boolean(item?.url?.trim()))
+        .map((item) => ({
+          ...item,
+          baseUrl: formatApiBaseUrl(item.url),
+        })),
+    [apiInfoItems]
+  )
+  const fallbackBaseUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/v1` : '/v1'
+  const baseUrl = configuredRoutes[0]?.baseUrl || fallbackBaseUrl
 
   const vaultSummary = useMemo(() => {
     let enabled = 0
@@ -397,8 +427,8 @@ export function ApiKeysTable() {
     return { enabled, disabled, usedQuota }
   }, [apiKeys])
 
-  const handleCopyBaseUrl = async () => {
-    const copied = await copyToClipboard(baseUrl)
+  const handleCopyBaseUrl = async (targetUrl: string = baseUrl) => {
+    const copied = await copyToClipboard(targetUrl)
     if (copied) {
       toast.success(t('Copied to clipboard'))
     } else {
@@ -490,15 +520,74 @@ export function ApiKeysTable() {
             <span className='text-muted-foreground hidden shrink-0 text-[11px] sm:inline'>
               {t('API Base URL')}
             </span>
-            <span
-              className='text-foreground max-w-[14rem] truncate font-mono text-[11.5px]'
-              title={baseUrl}
-            >
-              {baseUrl}
-            </span>
+            {configuredRoutes.length > 1 ? (
+              <Popover>
+                <PopoverTrigger
+                  render={
+                    <button
+                      type='button'
+                      className='text-foreground inline-flex max-w-[15rem] items-center gap-1 font-mono text-[11.5px] hover:underline'
+                      title={baseUrl}
+                    />
+                  }
+                >
+                  <span className='truncate'>{baseUrl}</span>
+                  <ChevronDown
+                    className='text-muted-foreground size-3 shrink-0'
+                    aria-hidden='true'
+                  />
+                </PopoverTrigger>
+                <PopoverContent
+                  align='end'
+                  className='w-80 rounded-2xl p-2.5'
+                >
+                  <div className='space-y-1.5'>
+                    {configuredRoutes.map((item) => (
+                      <div
+                        key={`${item.route}-${item.baseUrl}`}
+                        className='hover:bg-muted/50 flex items-start justify-between gap-2 rounded-xl px-2.5 py-2 transition-colors'
+                      >
+                        <div className='min-w-0 space-y-0.5'>
+                          <div className='flex items-center gap-1.5'>
+                            {item.route && (
+                              <span className='bg-primary/10 text-primary rounded-full px-2 py-0.5 text-[10px] font-medium'>
+                                {item.route}
+                              </span>
+                            )}
+                          </div>
+                          <div className='text-foreground truncate font-mono text-xs'>
+                            {item.baseUrl}
+                          </div>
+                          {item.description && (
+                            <p className='text-muted-foreground text-[11px] leading-snug'>
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type='button'
+                          onClick={() => void handleCopyBaseUrl(item.baseUrl)}
+                          className='text-primary mt-0.5 inline-flex shrink-0 items-center gap-1 text-[11px] font-medium hover:underline'
+                        >
+                          <Copy className='size-3' />
+                          <span>{t('Copy')}</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <span
+                className='text-foreground max-w-[14rem] truncate font-mono text-[11.5px]'
+                title={baseUrl}
+              >
+                {baseUrl}
+              </span>
+            )}
             <button
               type='button'
-              onClick={() => void handleCopyBaseUrl()}
+              onClick={() => void handleCopyBaseUrl(baseUrl)}
               className='text-primary inline-flex shrink-0 items-center gap-1 text-[11px] font-medium hover:underline'
             >
               <Copy className='size-3' />

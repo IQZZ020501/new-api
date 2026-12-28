@@ -24,6 +24,7 @@ import { SearchProvider } from '@/context/search-provider'
 import { getCookie } from '@/lib/cookies'
 import { cn } from '@/lib/utils'
 
+import { AnnouncementPopup } from './announcement-popup'
 import { AppHeader } from './app-header'
 import { AppSidebar } from './app-sidebar'
 
@@ -51,6 +52,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
               {props.children ?? <AnimatedOutlet />}
             </div>
           </SidebarInset>
+          <AnnouncementPopup />
         </SidebarProvider>
       </SearchProvider>
     </LayoutProvider>
