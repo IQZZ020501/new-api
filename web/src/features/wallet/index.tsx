@@ -31,6 +31,7 @@ import { BillingHistoryDialog } from './components/dialogs/billing-history-dialo
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
 import { TransferDialog } from './components/dialogs/transfer-dialog'
+import { EmbeddedTopupStoreCard } from './components/embedded-topup-store-card'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
@@ -336,7 +337,13 @@ export function Wallet(props: WalletProps) {
               </div>
             </div>
 
-            {/* Row 2: Full-Width Apple Subscriptions & Plans Section */}
+            {/* Row 2: Embedded Redemption Code Store (when TopUpLink is configured) */}
+            <EmbeddedTopupStoreCard
+              topupLink={topupInfo?.topup_link}
+              enabled={topupInfo?.enable_redemption !== false}
+            />
+
+            {/* Row 3: Full-Width Apple Subscriptions & Plans Section */}
             <SubscriptionPlansCard
               topupInfo={topupInfo}
               userQuota={user?.quota}
