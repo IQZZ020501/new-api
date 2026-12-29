@@ -363,7 +363,7 @@ export function ModelCell(props: { log: UsageLog }) {
 
   return (
     <div className='flex w-fit max-w-full flex-col gap-0.5'>
-      <div className='flex flex-wrap items-center gap-1.5 sm:flex-nowrap'>
+      <div className='flex flex-wrap items-center gap-1 sm:flex-nowrap'>
         <ModelBadge
           modelName={props.log.model_name}
           displayName={modelInfo.name}

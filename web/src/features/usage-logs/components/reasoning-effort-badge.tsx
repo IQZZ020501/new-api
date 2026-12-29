@@ -23,17 +23,17 @@ import { cn } from '@/lib/utils'
 import { formatReasoningEffort, type ReasoningEffortTone } from '../lib/format'
 
 const TONE_CLASS_MAP: Record<ReasoningEffortTone, string> = {
-  red: 'border-red-500/30 bg-red-500/10 text-red-600 dark:border-red-400/30 dark:bg-red-500/15 dark:text-red-400',
+  red: 'border-red-500/25 bg-red-500/[0.08] text-red-600/90 dark:border-red-400/25 dark:bg-red-500/15 dark:text-red-400',
   purple:
-    'border-purple-500/30 bg-purple-500/10 text-purple-600 dark:border-purple-400/30 dark:bg-purple-500/15 dark:text-purple-400',
+    'border-purple-500/25 bg-purple-500/[0.08] text-purple-600/90 dark:border-purple-400/25 dark:bg-purple-500/15 dark:text-purple-400',
   orange:
-    'border-orange-500/30 bg-orange-500/10 text-orange-600 dark:border-orange-400/30 dark:bg-orange-500/15 dark:text-orange-400',
+    'border-orange-500/25 bg-orange-500/[0.08] text-orange-600/90 dark:border-orange-400/25 dark:bg-orange-500/15 dark:text-orange-400',
   amber:
-    'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-400',
+    'border-amber-500/25 bg-amber-500/[0.08] text-amber-700/90 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-400',
   emerald:
-    'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-400',
-  sky: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:border-sky-400/30 dark:bg-sky-500/15 dark:text-sky-400',
-  neutral: 'border-border/70 bg-muted/50 text-muted-foreground',
+    'border-emerald-500/25 bg-emerald-500/[0.08] text-emerald-700/90 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-400',
+  sky: 'border-sky-500/25 bg-sky-500/[0.08] text-sky-700/90 dark:border-sky-400/25 dark:bg-sky-500/15 dark:text-sky-400',
+  neutral: 'border-border/60 bg-muted/40 text-muted-foreground',
 }
 
 interface ReasoningEffortBadgeProps {
@@ -49,7 +49,7 @@ export function ReasoningEffortBadge(props: ReasoningEffortBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex h-5 shrink-0 items-center rounded-full border px-2 text-[11px] leading-none font-medium whitespace-nowrap',
+        'inline-flex h-[17px] shrink-0 items-center rounded-full border px-1.5 text-[10px] leading-none font-medium whitespace-nowrap',
         TONE_CLASS_MAP[info.tone],
         props.className
       )}
