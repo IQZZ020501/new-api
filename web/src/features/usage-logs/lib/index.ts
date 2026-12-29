@@ -24,6 +24,7 @@ For commercial licensing, please contact support@quantumnous.com
 export {
   parseLogOther,
   formatRequestBodySize,
+  formatReasoningEffort,
   getTimeColor,
   formatModelName,
   formatDuration,

@@ -553,3 +553,44 @@ export function renderAuditContent(
   if (!template) return null
   return t(template, (op.params ?? {}) as Record<string, unknown>)
 }
+
+export type ReasoningEffortTone =
+  | 'red'
+  | 'purple'
+  | 'orange'
+  | 'amber'
+  | 'emerald'
+  | 'sky'
+  | 'neutral'
+
+export interface ReasoningEffortInfo {
+  label: string
+  tone: ReasoningEffortTone
+}
+
+const REASONING_EFFORT_MAP: Record<string, ReasoningEffortInfo> = {
+  max: { label: 'Max', tone: 'red' },
+  ultra: { label: 'Ultra', tone: 'red' },
+  xhigh: { label: 'XHigh', tone: 'purple' },
+  high: { label: 'High', tone: 'orange' },
+  medium: { label: 'Medium', tone: 'amber' },
+  low: { label: 'Low', tone: 'emerald' },
+  minimal: { label: 'Minimal', tone: 'sky' },
+  none: { label: 'None', tone: 'neutral' },
+  disabled: { label: 'Disabled', tone: 'neutral' },
+  off: { label: 'Off', tone: 'neutral' },
+}
+
+export function formatReasoningEffort(
+  raw?: string | null
+): ReasoningEffortInfo | null {
+  const trimmed = typeof raw === 'string' ? raw.trim() : ''
+  if (!trimmed) return null
+
+  const normalized = trimmed.toLowerCase()
+  const known = REASONING_EFFORT_MAP[normalized]
+  if (known) return known
+
+  const label = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
+  return { label, tone: 'neutral' }
+}

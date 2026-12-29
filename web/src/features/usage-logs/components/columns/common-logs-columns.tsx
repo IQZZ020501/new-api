@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+/* eslint-disable react-refresh/only-export-components */
 import type { ColumnDef } from '@tanstack/react-table'
 import { GitBranch, Sparkles, KeyRound } from 'lucide-react'
 import { useState } from 'react'
@@ -63,6 +64,7 @@ import type { LogOtherData } from '../../types'
 import { DetailsDialog } from '../dialogs/details-dialog'
 import { LogCostDisplay } from '../log-cost-display'
 import { ModelBadge } from '../model-badge'
+import { ReasoningEffortBadge } from '../reasoning-effort-badge'
 import { TimingMetricsCell, StreamTpsCell } from '../timing-metrics-cell'
 import { useUsageLogsContext } from '../usage-logs-provider'
 
@@ -346,6 +348,33 @@ export function TokensCell({ log }: { log: UsageLog }) {
             </span>
           )}
         </div>
+      )}
+    </div>
+  )
+}
+
+export function ModelCell(props: { log: UsageLog }) {
+  const { t } = useTranslation()
+  if (!isDisplayableLogType(props.log.type)) return null
+
+  const other = parseLogOther(props.log.other)
+  const modelInfo = formatModelName(props.log, other)
+  const speed = serviceTierSummary(other, t)
+
+  return (
+    <div className='flex w-fit max-w-full flex-col gap-0.5'>
+      <div className='flex flex-wrap items-center gap-1.5 sm:flex-nowrap'>
+        <ModelBadge
+          modelName={props.log.model_name}
+          displayName={modelInfo.name}
+          actualModel={modelInfo.actualModel}
+        />
+        <ReasoningEffortBadge effort={other?.reasoning_effort} />
+      </div>
+      {speed && (
+        <span className='text-muted-foreground max-w-44 text-xs leading-tight whitespace-normal'>
+          {speed}
+        </span>
       )}
     </div>
   )
@@ -669,29 +698,7 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
     {
       accessorKey: 'model_name',
       header: t('Model'),
-      cell: function ModelCell({ row }) {
-        const log = row.original
-        if (!isDisplayableLogType(log.type)) return null
-
-        const other = parseLogOther(log.other)
-        const modelInfo = formatModelName(log, other)
-        const speed = serviceTierSummary(other, t)
-
-        return (
-          <div className='flex w-fit max-w-full flex-col gap-0.5'>
-            <ModelBadge
-              modelName={log.model_name}
-              displayName={modelInfo.name}
-              actualModel={modelInfo.actualModel}
-            />
-            {speed && (
-              <span className='text-muted-foreground max-w-44 text-xs leading-tight whitespace-normal'>
-                {speed}
-              </span>
-            )}
-          </div>
-        )
-      },
+      cell: ({ row }) => <ModelCell log={row.original} />,
       meta: { mobileTitle: true },
     },
     {

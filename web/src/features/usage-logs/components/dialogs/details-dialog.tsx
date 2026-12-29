@@ -87,6 +87,7 @@ import {
   isTimingLogType,
 } from '../../lib/utils'
 import { USAGE_BILLING_PATH, type LogOtherData } from '../../types'
+import { ReasoningEffortBadge } from '../reasoning-effort-badge'
 
 // Maps a channel-update changed-field token (as recorded by the backend audit)
 // to its i18n label key for display in the audit details.
@@ -668,12 +669,6 @@ export function DetailsDialog(props: DetailsDialogProps) {
   const useChannel = other?.admin_info?.use_channel
   const channelChain =
     useChannel && useChannel.length > 0 ? useChannel.join(' → ') : undefined
-  let reasoningEffortVariant: StatusBadgeProps['variant'] = 'green'
-  if (other?.reasoning_effort === 'high') {
-    reasoningEffortVariant = 'orange'
-  } else if (other?.reasoning_effort === 'medium') {
-    reasoningEffortVariant = 'yellow'
-  }
   const streamEndReason = other?.stream_status?.end_reason
   const streamEndDescription = streamEndReason
     ? t(
@@ -1103,14 +1098,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
         {other?.reasoning_effort && (
           <DetailRow
             label={t('Reasoning Effort')}
-            value={
-              <StatusBadge
-                label={other.reasoning_effort}
-                variant={reasoningEffortVariant}
-                size='sm'
-                copyable={false}
-              />
-            }
+            value={<ReasoningEffortBadge effort={other.reasoning_effort} />}
           />
         )}
 
