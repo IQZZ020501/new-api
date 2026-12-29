@@ -26,6 +26,8 @@ const TONE_CLASS_MAP: Record<ReasoningEffortTone, string> = {
   red: 'border-red-500/25 bg-red-500/[0.08] text-red-600/90 dark:border-red-400/25 dark:bg-red-500/15 dark:text-red-400',
   purple:
     'border-purple-500/25 bg-purple-500/[0.08] text-purple-600/90 dark:border-purple-400/25 dark:bg-purple-500/15 dark:text-purple-400',
+  indigo:
+    'border-indigo-500/25 bg-indigo-500/[0.08] text-indigo-600/90 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-400',
   orange:
     'border-orange-500/25 bg-orange-500/[0.08] text-orange-600/90 dark:border-orange-400/25 dark:bg-orange-500/15 dark:text-orange-400',
   amber:
@@ -46,6 +48,11 @@ export function ReasoningEffortBadge(props: ReasoningEffortBadgeProps) {
   const info = formatReasoningEffort(props.effort)
   if (!info) return null
 
+  const label = info.isPersistent ? t('Persistent') : info.label
+  const title = info.raw
+    ? `${t('Reasoning Effort')}: ${label} (${info.raw})`
+    : `${t('Reasoning Effort')}: ${label}`
+
   return (
     <span
       className={cn(
@@ -53,9 +60,9 @@ export function ReasoningEffortBadge(props: ReasoningEffortBadgeProps) {
         TONE_CLASS_MAP[info.tone],
         props.className
       )}
-      title={`${t('Reasoning Effort')}: ${info.label}`}
+      title={title}
     >
-      {info.label}
+      {label}
     </span>
   )
 }

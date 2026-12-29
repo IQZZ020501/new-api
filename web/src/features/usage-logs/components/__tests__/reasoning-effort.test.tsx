@@ -77,9 +77,16 @@ test('formatReasoningEffort normalizes known levels and custom values', () => {
     label: 'Minimal',
     tone: 'sky',
   })
+  assert.deepEqual(formatReasoningEffort('persistent'), {
+    label: 'Persistent',
+    tone: 'indigo',
+    isPersistent: true,
+  })
   assert.deepEqual(formatReasoningEffort('disabled'), {
-    label: 'Disabled',
-    tone: 'neutral',
+    label: 'Persistent',
+    tone: 'indigo',
+    isPersistent: true,
+    raw: 'disabled',
   })
   assert.deepEqual(formatReasoningEffort('none'), {
     label: 'None',
@@ -89,6 +96,39 @@ test('formatReasoningEffort normalizes known levels and custom values', () => {
     label: 'Auto',
     tone: 'neutral',
   })
+})
+
+test('ModelCell renders Codex disabled effort as localized persistent badge with raw tooltip', async () => {
+  const zhI18n = createInstance()
+  await zhI18n.init({
+    lng: 'zh',
+    resources: {
+      zh: {
+        translation: {
+          'Reasoning Effort': '推理强度',
+          Persistent: '持续',
+        },
+      },
+    },
+  })
+  const log = usageLogSchema.parse({
+    id: 2,
+    user_id: 1,
+    type: 2,
+    created_at: 1,
+    model_name: 'gpt-6.3-astra',
+    content: '',
+    other: JSON.stringify({ reasoning_effort: 'disabled' }),
+  })
+  const html = renderToStaticMarkup(
+    <I18nextProvider i18n={zhI18n}>
+      <ModelCell log={log} />
+    </I18nextProvider>
+  )
+  const text = html.replaceAll(/<[^>]+>/g, '')
+  assert.match(text, /gpt-6\.3-astra持续/)
+  assert.match(html, /title="推理强度: 持续 \(disabled\)"/)
+  assert.match(html, /text-indigo-600/)
 })
 
 test('ModelCell renders reasoning effort pill inline next to the model name', () => {

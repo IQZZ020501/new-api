@@ -557,6 +557,7 @@ export function renderAuditContent(
 export type ReasoningEffortTone =
   | 'red'
   | 'purple'
+  | 'indigo'
   | 'orange'
   | 'amber'
   | 'emerald'
@@ -566,18 +567,22 @@ export type ReasoningEffortTone =
 export interface ReasoningEffortInfo {
   label: string
   tone: ReasoningEffortTone
+  /** True when the effort represents Codex persistent/continuous reasoning mode. */
+  isPersistent?: boolean
+  raw?: string
 }
 
 const REASONING_EFFORT_MAP: Record<string, ReasoningEffortInfo> = {
   max: { label: 'Max', tone: 'red' },
   ultra: { label: 'Ultra', tone: 'red' },
   xhigh: { label: 'XHigh', tone: 'purple' },
+  persistent: { label: 'Persistent', tone: 'indigo', isPersistent: true },
+  disabled: { label: 'Persistent', tone: 'indigo', isPersistent: true },
   high: { label: 'High', tone: 'orange' },
   medium: { label: 'Medium', tone: 'amber' },
   low: { label: 'Low', tone: 'emerald' },
   minimal: { label: 'Minimal', tone: 'sky' },
   none: { label: 'None', tone: 'neutral' },
-  disabled: { label: 'Disabled', tone: 'neutral' },
   off: { label: 'Off', tone: 'neutral' },
 }
 
@@ -589,7 +594,9 @@ export function formatReasoningEffort(
 
   const normalized = trimmed.toLowerCase()
   const known = REASONING_EFFORT_MAP[normalized]
-  if (known) return known
+  if (known) {
+    return normalized === 'disabled' ? { ...known, raw: trimmed } : known
+  }
 
   const label = trimmed.charAt(0).toUpperCase() + trimmed.slice(1)
   return { label, tone: 'neutral' }
