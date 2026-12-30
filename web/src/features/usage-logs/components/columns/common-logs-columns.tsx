@@ -718,6 +718,7 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
         return (
           <StreamTpsCell
             isStream={log.is_stream}
+            isWebSocket={Boolean(other?.ws)}
             tokensPerSecond={tokensPerSecond}
             streamStatus={other?.stream_status}
           />

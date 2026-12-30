@@ -28,15 +28,24 @@ import type { LogOtherData } from '../../types'
 import { StreamTpsCell } from '../timing-metrics-cell'
 
 const i18n = createInstance()
-await i18n.init({ lng: 'en', resources: { en: { translation: {} } } })
+await i18n.init({
+  lng: 'en',
+  resources: {
+    en: { translation: { Stream: 'Stream', 'Non-stream': 'Non-stream' } },
+    zh: { translation: { Stream: '流', 'Non-stream': '非流' } },
+  },
+})
 
 function renderStreamTpsCell(
-  streamStatus?: LogOtherData['stream_status']
+  streamStatus?: LogOtherData['stream_status'],
+  options?: { isStream?: boolean; isWebSocket?: boolean; lng?: 'en' | 'zh' }
 ): string {
+  const instance = i18n.cloneInstance({ lng: options?.lng ?? 'en' })
   return renderToStaticMarkup(
-    <I18nextProvider i18n={i18n}>
+    <I18nextProvider i18n={instance}>
       <StreamTpsCell
-        isStream
+        isStream={options?.isStream ?? true}
+        isWebSocket={options?.isWebSocket}
         tokensPerSecond={55}
         streamStatus={streamStatus}
       />
@@ -117,4 +126,29 @@ test('StreamTpsCell hides alert icon for settled client_gone and keeps it for mi
     end_error: 'context canceled',
   })
   assert.match(missingHtml, /text-destructive/)
+})
+
+test('StreamTpsCell appends WS marker when isWebSocket is true and omits it otherwise', () => {
+  const plainText = renderStreamTpsCell(undefined, {
+    isStream: true,
+    isWebSocket: false,
+    lng: 'zh',
+  }).replaceAll(/<[^>]+>/g, '')
+  assert.match(plainText, /^流55 t\/s$/)
+  assert.doesNotMatch(plainText, /WS/)
+
+  const wsZhHtml = renderStreamTpsCell(undefined, {
+    isStream: true,
+    isWebSocket: true,
+    lng: 'zh',
+  })
+  assert.match(wsZhHtml, /whitespace-nowrap/)
+  assert.match(wsZhHtml.replaceAll(/<[^>]+>/g, ''), /^流·WS55 t\/s$/)
+
+  const wsNonStreamText = renderStreamTpsCell(undefined, {
+    isStream: false,
+    isWebSocket: true,
+    lng: 'en',
+  }).replaceAll(/<[^>]+>/g, '')
+  assert.match(wsNonStreamText, /^Non-stream·WS55 t\/s$/)
 })

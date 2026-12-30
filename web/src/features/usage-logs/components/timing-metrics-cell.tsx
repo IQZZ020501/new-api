@@ -152,6 +152,7 @@ export function TimingMetricsCell(props: TimingMetricsCellProps) {
 
 interface StreamTpsCellProps {
   isStream: boolean
+  isWebSocket?: boolean
   tokensPerSecond?: number | null
   streamStatus?: LogOtherData['stream_status']
   className?: string
@@ -176,11 +177,19 @@ export function StreamTpsCell(props: StreamTpsCellProps) {
     >
       <span
         className={cn(
-          'inline-flex items-center gap-1 font-medium',
+          'inline-flex items-center gap-1 font-medium whitespace-nowrap',
           props.isStream ? 'text-info' : 'text-muted-foreground'
         )}
       >
-        {streamLabel}
+        <span>{streamLabel}</span>
+        {props.isWebSocket && (
+          <>
+            <span aria-hidden='true' className='text-muted-foreground/60'>
+              ·
+            </span>
+            <span>WS</span>
+          </>
+        )}
         {showStreamError && (
           <TooltipProvider>
             <Tooltip>

@@ -558,7 +558,13 @@ export function DetailsDialog(props: DetailsDialogProps) {
     !isViolation &&
     other?.billing_mode === 'tiered_expr' &&
     !!other?.expr_b64
-  const hasAudioTokens = other?.ws || other?.audio
+  const hasAudioTokens = Boolean(
+    (other?.ws || other?.audio) &&
+    ((other?.audio_input != null && other.audio_input > 0) ||
+      (other?.audio_output != null && other.audio_output > 0) ||
+      (other?.text_input != null && other.text_input > 0) ||
+      (other?.text_output != null && other.text_output > 0))
+  )
   const requestSizeLabel = formatRequestBodySize(other?.request_body_size)
   const showTiming = isTimingLogType(props.log.type)
   const showAdminIp =
@@ -774,6 +780,10 @@ export function DetailsDialog(props: DetailsDialogProps) {
               }
               mono
             />
+          )}
+
+          {other?.ws && (
+            <DetailRow label={t('Transport')} value='WebSocket' mono />
           )}
 
           {requestSizeLabel && (
