@@ -421,11 +421,13 @@ func cloneContextForWSTurn(baseCtx *gin.Context, rawFrame []byte, turnIndex int)
 		baseReqID = common.GetUUID()
 	}
 	turnCtx.Set(common.RequestIdKey, fmt.Sprintf("%s-t%d", baseReqID, turnIndex))
-	turnCtx.Set(common.KeyBodyStorage, nil)
+	delete(turnCtx.Keys, common.KeyBodyStorage)
 	turnCtx.Set(common.KeyRequestBody, rawFrame)
-	turnCtx.Set("use_channel", nil)
+	delete(turnCtx.Keys, "use_channel")
+	delete(turnCtx.Keys, string(constant.ContextKeyAutoGroup))
+	delete(turnCtx.Keys, string(constant.ContextKeyAutoGroupIndex))
+	delete(turnCtx.Keys, string(constant.ContextKeyAutoGroupRetryIndex))
 	common.SetContextKey(turnCtx, constant.ContextKeyRequestStartTime, time.Now())
-	common.SetContextKey(turnCtx, constant.ContextKeyAutoGroup, "")
 	return turnCtx
 }
 

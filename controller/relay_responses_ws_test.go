@@ -9,6 +9,9 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
@@ -23,7 +26,18 @@ func TestCloneContextForWSTurnIsolatesPerTurnState(t *testing.T) {
 	baseCtx.Request = httptest.NewRequest(http.MethodGet, "/v1/responses", nil)
 	baseCtx.Set(common.RequestIdKey, "req-base")
 	baseCtx.Set("use_channel", []string{"30"})
-	common.SetContextKey(baseCtx, constant.ContextKeyUsingGroup, "oai-自用")
+	common.SetContextKey(baseCtx, constant.ContextKeyUsingGroup, "discount-group")
+	common.SetContextKey(baseCtx, constant.ContextKeyAutoGroup, "stale-auto-group")
+	common.SetContextKey(baseCtx, constant.ContextKeyAutoGroupIndex, 2)
+
+	prevRatios := ratio_setting.GetGroupRatioCopy()
+	ratio_setting.UpdateGroupRatioByJSONString(`{"discount-group":0.3}`)
+	t.Cleanup(func() {
+		raw, err := common.Marshal(prevRatios)
+		if err == nil {
+			_ = ratio_setting.UpdateGroupRatioByJSONString(string(raw))
+		}
+	})
 
 	frame1 := []byte(`{"type":"response.create","model":"gpt-6.3-astra","prompt_cache_key":"k1","input":"turn 1"}`)
 	frame2 := []byte(`{"type":"response.create","model":"gpt-6.3-astra","prompt_cache_key":"k2","input":"turn 2 longer"}`)
@@ -36,7 +50,16 @@ func TestCloneContextForWSTurnIsolatesPerTurnState(t *testing.T) {
 	assert.Empty(t, t1.GetStringSlice("use_channel"))
 	assert.Equal(t, int64(len(frame1)), common.GetCachedRequestBodySize(t1))
 	assert.Equal(t, int64(len(frame2)), common.GetCachedRequestBodySize(t2))
-	assert.Equal(t, "oai-自用", common.GetContextKeyString(t1, constant.ContextKeyUsingGroup))
+	assert.Equal(t, "discount-group", common.GetContextKeyString(t1, constant.ContextKeyUsingGroup))
+	_, autoExists := t1.Get(string(constant.ContextKeyAutoGroup))
+	assert.False(t, autoExists, "auto_group must be absent on non-auto turns so HandleGroupRatio does not overwrite UsingGroup")
+	_, autoIdxExists := t1.Get(string(constant.ContextKeyAutoGroupIndex))
+	assert.False(t, autoIdxExists)
+
+	relayInfo := &relaycommon.RelayInfo{UsingGroup: "discount-group", UserGroup: "default"}
+	groupRatioInfo := helper.HandleGroupRatio(t1, relayInfo)
+	assert.Equal(t, "discount-group", relayInfo.UsingGroup)
+	assert.InDelta(t, 0.3, groupRatioInfo.GroupRatio, 1e-9)
 
 	s1, err := common.GetBodyStorage(t1)
 	require.NoError(t, err)
