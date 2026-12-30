@@ -2,9 +2,11 @@ package channel
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
@@ -23,6 +25,7 @@ import (
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"golang.org/x/net/proxy"
 )
 
 // applyUpstreamContentLength populates req.ContentLength when the upstream
@@ -394,6 +397,111 @@ func DoWssRequest(a Adaptor, c *gin.Context, info *common.RelayInfo, requestBody
 	//all, err := io.ReadAll(requestBody)
 	//err = service.WssString(c, targetConn, string(all))
 	return targetConn, nil
+}
+
+// DialWssWithResponse establishes an upstream WebSocket connection for the given
+// adaptor and RelayInfo, honoring channel proxy settings, TLS config, and header
+// overrides. When the upstream rejects the upgrade with an HTTP response (e.g.
+// 404/426/502/503), that response is returned so callers can run RelayErrorHandler.
+func DialWssWithResponse(a Adaptor, c *gin.Context, info *common.RelayInfo) (*websocket.Conn, *http.Response, error) {
+	fullRequestURL, err := a.GetRequestURL(info)
+	if err != nil {
+		return nil, nil, fmt.Errorf("get request url failed: %w", err)
+	}
+	wsURL := toWebSocketURL(fullRequestURL)
+
+	targetHeader := http.Header{}
+	if err := a.SetupRequestHeader(c, &targetHeader, info); err != nil {
+		return nil, nil, fmt.Errorf("setup request header failed: %w", err)
+	}
+	// Remove empty HTTP-only headers that break some WS gateways/proxies.
+	if targetHeader.Get("Content-Type") == "" {
+		targetHeader.Del("Content-Type")
+	}
+	if targetHeader.Get("Accept") == "" || targetHeader.Get("Accept") == "text/event-stream" {
+		targetHeader.Del("Accept")
+	}
+	// Forward OpenAI-Beta if the client supplied it and SetupRequestHeader did not set one.
+	if beta := c.Request.Header.Get("OpenAI-Beta"); beta != "" && targetHeader.Get("OpenAI-Beta") == "" {
+		targetHeader.Set("OpenAI-Beta", beta)
+	}
+	// Apply Header Override last so channel / affinity override templates take highest precedence.
+	headerOverride, err := processHeaderOverride(info, c)
+	if err != nil {
+		return nil, nil, err
+	}
+	for key, value := range headerOverride {
+		if _, skip := passthroughSkipHeaderNamesLower[strings.ToLower(key)]; skip {
+			continue
+		}
+		targetHeader.Set(key, value)
+	}
+
+	dialer, err := newWssDialer(info)
+	if err != nil {
+		return nil, nil, err
+	}
+	targetConn, httpResp, err := dialer.DialContext(c.Request.Context(), wsURL, targetHeader)
+	if err != nil {
+		return nil, httpResp, fmt.Errorf("dial failed to %s: %w", common.SanitizeURLForLog(wsURL), err)
+	}
+	if httpResp != nil {
+		if upID := httpResp.Header.Get(common2.RequestIdKey); upID != "" {
+			c.Set(common2.UpstreamRequestIdKey, upID)
+		}
+	}
+	return targetConn, httpResp, nil
+}
+
+func toWebSocketURL(rawURL string) string {
+	switch {
+	case strings.HasPrefix(rawURL, "https://"):
+		return "wss://" + strings.TrimPrefix(rawURL, "https://")
+	case strings.HasPrefix(rawURL, "http://"):
+		return "ws://" + strings.TrimPrefix(rawURL, "http://")
+	default:
+		return rawURL
+	}
+}
+
+func newWssDialer(info *common.RelayInfo) (*websocket.Dialer, error) {
+	dialer := &websocket.Dialer{
+		Proxy:            http.ProxyFromEnvironment,
+		HandshakeTimeout: 30 * time.Second,
+	}
+	if common2.TLSInsecureSkipVerify {
+		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+	}
+	if info == nil {
+		return dialer, nil
+	}
+	rawProxy := strings.TrimSpace(info.ChannelSetting.Proxy)
+	if rawProxy == "" {
+		return dialer, nil
+	}
+	parsedURL, _, err := common2.ParseProxyURLRuntime(rawProxy)
+	if err != nil {
+		return nil, fmt.Errorf("invalid channel proxy url: %w", err)
+	}
+	if parsedURL == nil {
+		return dialer, nil
+	}
+	switch strings.ToLower(parsedURL.Scheme) {
+	case "socks5", "socks5h":
+		socksDialer, err := proxy.FromURL(parsedURL, &net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second})
+		if err != nil {
+			return nil, fmt.Errorf("create socks5 proxy dialer failed: %w", err)
+		}
+		dialer.Proxy = nil
+		if ctxDialer, ok := socksDialer.(proxy.ContextDialer); ok {
+			dialer.NetDialContext = ctxDialer.DialContext
+		} else {
+			dialer.NetDial = socksDialer.Dial
+		}
+	default:
+		dialer.Proxy = http.ProxyURL(parsedURL)
+	}
+	return dialer, nil
 }
 
 func startPingKeepAlive(c *gin.Context, pingInterval time.Duration) (context.CancelFunc, <-chan struct{}) {

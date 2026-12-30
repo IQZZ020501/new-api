@@ -79,6 +79,11 @@ func SetRelayRouter(router *gin.Engine) {
 			controller.Relay(c, types.RelayFormatOpenAIRealtime)
 		})
 	}
+	// OpenAI Responses WebSocket mode: model arrives inside each response.create frame,
+	// so channel selection and billing run per turn inside the WebSocket controller.
+	relayV1Router.GET("/responses", func(c *gin.Context) {
+		controller.RelayResponsesWebSocket(c)
+	})
 	{
 		//http router
 		httpRouter := relayV1Router.Group("")

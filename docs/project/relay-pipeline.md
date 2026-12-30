@@ -4,7 +4,9 @@
 
 ## 支持的请求格式
 
-`types/relay_format.go` 定义公共格式，包括 OpenAI、Claude、Gemini、Responses、Responses Compact、音频、图像、Realtime、Rerank、Embedding 和任务格式。具体路径由 `router/relay-router.go` 与 `router/video-router.go` 注册。
+`types/relay_format.go` 定义公共格式，包括 OpenAI、Claude、Gemini、Responses（含 HTTP `POST /v1/responses` 与 WebSocket `GET /v1/responses`）、Responses Compact、音频、图像、Realtime、Rerank、Embedding 和任务格式。具体路径由 `router/relay-router.go` 与 `router/video-router.go` 注册。
+
+OpenAI Responses WebSocket 模式（`GET /v1/responses` 升级为 WebSocket）经过 `TokenAuth` 与 `ModelRequestRateLimit` 鉴权限流后由 `controller.RelayResponsesWebSocket` 接管：客户端在同一条持久连接上依次发送 `type: "response.create"` 文本帧，服务端按轮次执行模型校验（沿用 `maxTokensLimit` 上限）、令牌模型白名单检查、渠道亲和/选择、预扣费与按轮结算，并在当前渠道仍可用且支持该分组和模型时复用已建立的上游 WebSocket 长连接以保持 `previous_response_id` 会话粘性；上游握手非 101 或未输出前返回错误时按 `RetryTimes` 切换渠道重试，客户端在单轮中途断开时沿用 `STREAMING_TIMEOUT` 排空读取终态用量规则，日志 `other` 额外标记 `ws: true`。
 
 ## 同步请求时序
 

@@ -16,6 +16,7 @@ import (
 	"github.com/samber/lo"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 )
 
 func GetAndValidateRequest(c *gin.Context, format types.RelayFormat) (request dto.Request, err error) {
@@ -140,6 +141,29 @@ func GetAndValidateResponsesRequest(c *gin.Context) (*dto.OpenAIResponsesRequest
 		return nil, errors.New("model is required")
 	}
 	if request.Input == nil {
+		return nil, errors.New("input is required")
+	}
+	if exceedsMaxTokensLimit(request.MaxOutputTokens) {
+		return nil, errors.New("max_output_tokens is invalid")
+	}
+	return request, nil
+}
+
+// ParseAndValidateResponsesWSRequest parses a Responses WebSocket response.create
+// payload and enforces the same billing bounds as HTTP POST /v1/responses.
+// In WebSocket mode, input may be omitted when continuing via previous_response_id
+// or when generate is explicitly false (connection warmup).
+func ParseAndValidateResponsesWSRequest(raw []byte) (*dto.OpenAIResponsesRequest, error) {
+	request := &dto.OpenAIResponsesRequest{}
+	if err := common.Unmarshal(raw, request); err != nil {
+		return nil, err
+	}
+	if request.Model == "" {
+		return nil, errors.New("model is required")
+	}
+	generateField := gjson.GetBytes(raw, "generate")
+	isWarmup := generateField.Exists() && generateField.Type == gjson.False
+	if request.Input == nil && request.PreviousResponseID == "" && !isWarmup {
 		return nil, errors.New("input is required")
 	}
 	if exceedsMaxTokensLimit(request.MaxOutputTokens) {
