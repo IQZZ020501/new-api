@@ -54,6 +54,9 @@ const ADVANCED_SETTINGS_FIELDS = new Set<FieldPath<ChannelFormValues>>([
   'upstream_model_update_check_enabled',
   'upstream_model_update_auto_sync_enabled',
   'upstream_model_update_ignored_models',
+  'balance_query_user_id',
+  'balance_query_token',
+  'balance_query_token_configured',
 ])
 
 export function isAdvancedSettingsField(

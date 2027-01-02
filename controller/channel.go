@@ -69,6 +69,34 @@ func clearChannelInfo(channel *model.Channel) {
 		channel.ChannelInfo.MultiKeyDisabledReason = nil
 		channel.ChannelInfo.MultiKeyDisabledTime = nil
 	}
+	if strings.Contains(channel.OtherSettings, "balance_query_token") {
+		var settings dto.ChannelOtherSettings
+		if err := common.UnmarshalJsonStr(channel.OtherSettings, &settings); err == nil && settings.BalanceQueryToken != "" {
+			settings.BalanceQueryToken = ""
+			settings.BalanceQueryTokenConfigured = true
+			channel.SetOtherSettings(settings)
+		}
+	}
+}
+
+func sanitizeAndMergeBalanceQuerySettings(channel *model.Channel, origin *model.Channel) {
+	if channel == nil || channel.OtherSettings == "" {
+		return
+	}
+	if !strings.Contains(channel.OtherSettings, "balance_query_") {
+		return
+	}
+	var incoming dto.ChannelOtherSettings
+	if err := common.UnmarshalJsonStr(channel.OtherSettings, &incoming); err != nil {
+		return
+	}
+	incoming.BalanceQueryUserID = strings.TrimSpace(incoming.BalanceQueryUserID)
+	incoming.BalanceQueryToken = strings.TrimSpace(incoming.BalanceQueryToken)
+	if incoming.BalanceQueryToken == "" && incoming.BalanceQueryTokenConfigured && origin != nil {
+		incoming.BalanceQueryToken = strings.TrimSpace(origin.GetOtherSettings().BalanceQueryToken)
+	}
+	incoming.BalanceQueryTokenConfigured = false
+	channel.SetOtherSettings(incoming)
 }
 
 func applyChannelStatusFilter(query *gorm.DB, statusFilter int) *gorm.DB {
@@ -636,6 +664,7 @@ func AddChannel(c *gin.Context) {
 	}
 
 	addChannelRequest.Channel.CreatedTime = common.GetTimestamp()
+	sanitizeAndMergeBalanceQuerySettings(addChannelRequest.Channel, nil)
 	keys := make([]string, 0)
 	switch addChannelRequest.Mode {
 	case "multi_to_single":
@@ -1000,6 +1029,9 @@ func UpdateChannel(c *gin.Context) {
 
 	// Always copy the original ChannelInfo so that fields like IsMultiKey and MultiKeySize are retained.
 	channel.ChannelInfo = originChannel.ChannelInfo
+	if _, ok := requestData["settings"]; ok {
+		sanitizeAndMergeBalanceQuerySettings(&channel.Channel, originChannel)
+	}
 
 	if channelHasSensitiveChanges(&channel, originChannel, requestData) &&
 		!authz.Can(c.GetInt("id"), c.GetInt("role"), authz.ChannelSensitiveWrite) {

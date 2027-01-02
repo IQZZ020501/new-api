@@ -110,6 +110,9 @@ export interface ChannelOtherSettings {
   upstream_model_update_ignored_models?: string[]
   upstream_model_update_last_check_time?: number
   upstream_model_update_last_detected_models?: string[]
+  balance_query_user_id?: string
+  balance_query_token?: string
+  balance_query_token_configured?: boolean
   advanced_custom?: AdvancedCustomConfig
 }
 

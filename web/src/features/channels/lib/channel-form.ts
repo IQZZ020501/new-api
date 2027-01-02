@@ -280,6 +280,10 @@ export const channelFormSchema = z
     upstream_model_update_check_enabled: z.boolean().optional(),
     upstream_model_update_auto_sync_enabled: z.boolean().optional(),
     upstream_model_update_ignored_models: z.string().optional(),
+    // Upstream balance query credentials (stored in settings JSON; token redacted by backend on read)
+    balance_query_user_id: z.string().optional(),
+    balance_query_token: z.string().optional(),
+    balance_query_token_configured: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -452,6 +456,9 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   upstream_model_update_check_enabled: false,
   upstream_model_update_auto_sync_enabled: false,
   upstream_model_update_ignored_models: '',
+  balance_query_user_id: '',
+  balance_query_token: '',
+  balance_query_token_configured: false,
   advanced_custom: '',
 }
 
@@ -517,6 +524,8 @@ export function transformChannelToFormDefaults(
   let upstreamModelUpdateCheckEnabled = false
   let upstreamModelUpdateAutoSyncEnabled = false
   let upstreamModelUpdateIgnoredModels = ''
+  let balanceQueryUserId = ''
+  let balanceQueryTokenConfigured = false
   let advancedCustom = ''
 
   if (channel.settings) {
@@ -543,6 +552,12 @@ export function transformChannelToFormDefaults(
       )
         ? parsed.upstream_model_update_ignored_models.join(',')
         : ''
+      balanceQueryUserId =
+        typeof parsed.balance_query_user_id === 'string'
+          ? parsed.balance_query_user_id
+          : ''
+      balanceQueryTokenConfigured =
+        parsed.balance_query_token_configured === true
       if (parsed.advanced_custom) {
         advancedCustom = stringifyAdvancedCustomConfig(parsed.advanced_custom)
       }
@@ -597,6 +612,9 @@ export function transformChannelToFormDefaults(
     upstream_model_update_check_enabled: upstreamModelUpdateCheckEnabled,
     upstream_model_update_auto_sync_enabled: upstreamModelUpdateAutoSyncEnabled,
     upstream_model_update_ignored_models: upstreamModelUpdateIgnoredModels,
+    balance_query_user_id: balanceQueryUserId,
+    balance_query_token: '',
+    balance_query_token_configured: balanceQueryTokenConfigured,
     advanced_custom: advancedCustom,
   }
 }
@@ -746,6 +764,30 @@ function buildSettingsJSON(formData: ChannelFormValues): string {
     if (typeof settingsObj.upstream_model_update_last_check_time !== 'number') {
       settingsObj.upstream_model_update_last_check_time = 0
     }
+  }
+
+  if (formData.type === 1 || formData.type === 8) {
+    const trimmedUserId = (formData.balance_query_user_id || '').trim()
+    const trimmedToken = (formData.balance_query_token || '').trim()
+    if (trimmedUserId) {
+      settingsObj.balance_query_user_id = trimmedUserId
+    } else {
+      delete settingsObj.balance_query_user_id
+    }
+    if (trimmedToken) {
+      settingsObj.balance_query_token = trimmedToken
+      delete settingsObj.balance_query_token_configured
+    } else if (formData.balance_query_token_configured === true) {
+      delete settingsObj.balance_query_token
+      settingsObj.balance_query_token_configured = true
+    } else {
+      delete settingsObj.balance_query_token
+      delete settingsObj.balance_query_token_configured
+    }
+  } else {
+    delete settingsObj.balance_query_user_id
+    delete settingsObj.balance_query_token
+    delete settingsObj.balance_query_token_configured
   }
 
   if (formData.type === CHANNEL_TYPE_ADVANCED_CUSTOM) {

@@ -259,6 +259,7 @@ const ADVANCED_SETTINGS_SECTION_IDS = {
   extraSettings: 'channel-section-advanced-extra-settings',
   fieldPassthrough: 'channel-section-advanced-field-passthrough',
   upstreamModelDetection: 'channel-section-advanced-upstream-model-detection',
+  upstreamBalanceQuery: 'channel-section-advanced-upstream-balance-query',
 } as const
 const ADVANCED_SETTINGS_CHILD_SECTION_IDS: string[] = Object.values(
   ADVANCED_SETTINGS_SECTION_IDS
@@ -300,6 +301,9 @@ const SENSITIVE_FORM_FIELDS = [
   'upstream_model_update_check_enabled',
   'upstream_model_update_auto_sync_enabled',
   'upstream_model_update_ignored_models',
+  'balance_query_user_id',
+  'balance_query_token',
+  'balance_query_token_configured',
 ] satisfies (keyof ChannelFormValues)[]
 
 function readAdvancedSettingsPreference(): boolean {
@@ -347,7 +351,10 @@ function hasAdvancedSettingsValues(values: ChannelFormValues): boolean {
     values.claude_beta_query ||
     values.upstream_model_update_check_enabled ||
     values.upstream_model_update_auto_sync_enabled ||
-    values.upstream_model_update_ignored_models?.trim()
+    values.upstream_model_update_ignored_models?.trim() ||
+    values.balance_query_user_id?.trim() ||
+    values.balance_query_token?.trim() ||
+    values.balance_query_token_configured
   )
 }
 
@@ -4779,6 +4786,123 @@ export function ChannelMutateDrawer({
                                   )}
                                 </div>
                               </div>
+                            </fieldset>
+                          </div>
+                        )}
+
+                        {(currentType === 1 || currentType === 8) && (
+                          <div
+                            id={
+                              ADVANCED_SETTINGS_SECTION_IDS.upstreamBalanceQuery
+                            }
+                            className={sideDrawerSectionClassName(
+                              configuredAdvancedSectionClassName(
+                                'scroll-mt-4',
+                                Boolean(
+                                  form.watch('balance_query_user_id')?.trim() ||
+                                    form.watch('balance_query_token')?.trim() ||
+                                    form.watch('balance_query_token_configured')
+                                )
+                              )
+                            )}
+                          >
+                            <CardHeading
+                              title={t('Upstream Balance Query')}
+                              icon={<KeyRound className='h-4 w-4' />}
+                              iconTone='info'
+                            />
+                            <p className='text-muted-foreground text-xs'>
+                              {t(
+                                'Optional. For New-API / One-API upstreams using unlimited API keys, configure your upstream User ID and System Access Token to query real-time account balance via /api/user/self. Sub2API and token-quota upstreams work automatically.'
+                              )}
+                            </p>
+                            <fieldset
+                              disabled={sensitiveLocked}
+                              className='space-y-4 disabled:opacity-60'
+                            >
+                              <FormField
+                                control={form.control}
+                                name='balance_query_user_id'
+                                render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel>
+                                      {t('Upstream User ID')}
+                                    </FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        placeholder={t(
+                                          'e.g., 123 (New-Api-User header)'
+                                        )}
+                                        {...field}
+                                      />
+                                    </FormControl>
+                                    <FormMessage />
+                                  </FormItem>
+                                )}
+                              />
+                              <FormField
+                                control={form.control}
+                                name='balance_query_token'
+                                render={({ field }) => {
+                                  const tokenConfigured =
+                                    form.watch(
+                                      'balance_query_token_configured'
+                                    ) === true
+                                  return (
+                                    <FormItem>
+                                      <div className='flex items-center justify-between gap-2'>
+                                        <FormLabel>
+                                          {t('Upstream System Access Token')}
+                                        </FormLabel>
+                                        {tokenConfigured && (
+                                          <div className='flex items-center gap-2'>
+                                            <Badge variant='secondary'>
+                                              {t('Configured')}
+                                            </Badge>
+                                            <Button
+                                              type='button'
+                                              variant='ghost'
+                                              size='sm'
+                                              className='h-6 px-2 text-xs'
+                                              onClick={() => {
+                                                form.setValue(
+                                                  'balance_query_token',
+                                                  '',
+                                                  { shouldDirty: true }
+                                                )
+                                                form.setValue(
+                                                  'balance_query_token_configured',
+                                                  false,
+                                                  { shouldDirty: true }
+                                                )
+                                              }}
+                                            >
+                                              {t('Clear')}
+                                            </Button>
+                                          </div>
+                                        )}
+                                      </div>
+                                      <FormControl>
+                                        <Input
+                                          type='password'
+                                          autoComplete='off'
+                                          placeholder={
+                                            tokenConfigured
+                                              ? t(
+                                                  'Leave blank to keep existing token'
+                                                )
+                                              : t(
+                                                  'Enter upstream system access token'
+                                                )
+                                          }
+                                          {...field}
+                                        />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )
+                                }}
+                              />
                             </fieldset>
                           </div>
                         )}

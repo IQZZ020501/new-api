@@ -84,6 +84,9 @@ type ChannelOtherSettings struct {
 	UpstreamModelUpdateLastDetectedModels []string              `json:"upstream_model_update_last_detected_models,omitempty"` // 上次检测到的可加入模型
 	UpstreamModelUpdateLastRemovedModels  []string              `json:"upstream_model_update_last_removed_models,omitempty"`  // 上次检测到的可删除模型
 	UpstreamModelUpdateIgnoredModels      []string              `json:"upstream_model_update_ignored_models,omitempty"`       // 手动忽略的模型
+	BalanceQueryUserID                    string                `json:"balance_query_user_id,omitempty"`                      // 上游余额查询用户 ID（如 New-API 的 New-Api-User）
+	BalanceQueryToken                     string                `json:"balance_query_token,omitempty"`                        // 上游余额查询系统访问令牌（不回显明文）
+	BalanceQueryTokenConfigured           bool                  `json:"balance_query_token_configured,omitempty"`             // 脱敏标记：是否已配置上游余额查询令牌
 	AdvancedCustom                        *AdvancedCustomConfig `json:"advanced_custom,omitempty"`
 }
 

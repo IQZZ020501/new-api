@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -152,14 +155,11 @@ func GetResponseBody(method, url string, channel *model.Channel, headers http.He
 	if err != nil {
 		return nil, err
 	}
+	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("status code: %d", res.StatusCode)
 	}
 	body, err := io.ReadAll(res.Body)
-	if err != nil {
-		return nil, err
-	}
-	err = res.Body.Close()
 	if err != nil {
 		return nil, err
 	}
@@ -356,6 +356,158 @@ func updateChannelMoonshotBalance(channel *model.Channel) (float64, error) {
 	return availableBalanceUsd, nil
 }
 
+const unlimitedHardLimitSentinelUSD = 99999999
+
+type upstreamNewAPIUserSelfResponse struct {
+	Success bool   `json:"success"`
+	Message string `json:"message"`
+	Data    *struct {
+		Quota *float64 `json:"quota"`
+	} `json:"data"`
+}
+
+type upstreamNewAPITokenUsageResponse struct {
+	Code bool `json:"code"`
+	Data *struct {
+		UnlimitedQuota bool     `json:"unlimited_quota"`
+		TotalAvailable *float64 `json:"total_available"`
+		UserQuota      *struct {
+			TotalAvailable *float64 `json:"total_available"`
+		} `json:"user_quota"`
+	} `json:"data"`
+}
+
+type upstreamSimpleUsageResponse struct {
+	Balance   *float64 `json:"balance"`
+	Remaining *float64 `json:"remaining"`
+}
+
+func extractURLOrigin(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s://%s", u.Scheme, u.Host)
+}
+
+func isFiniteNumber(v float64) bool {
+	return !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func queryOpenAICompatibleBalance(channel *model.Channel, baseURL string) (float64, error) {
+	trimmedBase := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	origin := extractURLOrigin(trimmedBase)
+	otherSettings := channel.GetOtherSettings()
+
+	// 1. If the admin configured an upstream system access token, query /api/user/self directly.
+	if token := strings.TrimSpace(otherSettings.BalanceQueryToken); token != "" {
+		if origin == "" {
+			return 0, errors.New("无效的上游地址，无法查询账户余额")
+		}
+		headers := GetAuthHeader(token)
+		if userID := strings.TrimSpace(otherSettings.BalanceQueryUserID); userID != "" {
+			headers.Add("New-Api-User", userID)
+		}
+		body, err := GetResponseBody("GET", origin+"/api/user/self", channel, headers)
+		if err != nil {
+			return 0, fmt.Errorf("上游账户余额查询失败: %w", err)
+		}
+		var resp upstreamNewAPIUserSelfResponse
+		if err := common.Unmarshal(body, &resp); err != nil {
+			return 0, fmt.Errorf("上游账户余额响应解析失败: %w", err)
+		}
+		if !resp.Success || resp.Data == nil || resp.Data.Quota == nil || !isFiniteNumber(*resp.Data.Quota) {
+			msg := strings.TrimSpace(resp.Message)
+			if msg == "" {
+				msg = "未返回有效余额字段"
+			}
+			return 0, fmt.Errorf("上游账户余额查询失败: %s", msg)
+		}
+		return *resp.Data.Quota / common.QuotaPerUnit, nil
+	}
+
+	authHeaders := GetAuthHeader(channel.Key)
+	unlimitedKey := false
+
+	// 2. Try New-API / One-API /api/usage/token (returns user_quota or capped key total_available).
+	if origin != "" {
+		if body, err := GetResponseBody("GET", origin+"/api/usage/token", channel, authHeaders); err == nil {
+			var resp upstreamNewAPITokenUsageResponse
+			if common.Unmarshal(body, &resp) == nil && resp.Code && resp.Data != nil {
+				if resp.Data.UserQuota != nil && resp.Data.UserQuota.TotalAvailable != nil && isFiniteNumber(*resp.Data.UserQuota.TotalAvailable) {
+					return *resp.Data.UserQuota.TotalAvailable / common.QuotaPerUnit, nil
+				}
+				if !resp.Data.UnlimitedQuota && resp.Data.TotalAvailable != nil && isFiniteNumber(*resp.Data.TotalAvailable) {
+					return *resp.Data.TotalAvailable / common.QuotaPerUnit, nil
+				}
+				if resp.Data.UnlimitedQuota {
+					unlimitedKey = true
+				}
+			}
+		}
+	}
+
+	// 3. Try sub2api / modern gateway /v1/usage (returns balance / remaining in USD).
+	usageURLs := make([]string, 0, 2)
+	if strings.HasSuffix(trimmedBase, "/v1") {
+		usageURLs = append(usageURLs, trimmedBase+"/usage")
+	} else if trimmedBase != "" {
+		usageURLs = append(usageURLs, trimmedBase+"/v1/usage")
+	}
+	if origin != "" && origin != trimmedBase && !strings.HasSuffix(trimmedBase, "/v1") {
+		usageURLs = append(usageURLs, origin+"/v1/usage")
+	}
+	for _, usageURL := range usageURLs {
+		body, err := GetResponseBody("GET", usageURL, channel, authHeaders)
+		if err != nil {
+			continue
+		}
+		var resp upstreamSimpleUsageResponse
+		if common.Unmarshal(body, &resp) != nil {
+			continue
+		}
+		if resp.Balance != nil && isFiniteNumber(*resp.Balance) {
+			return *resp.Balance, nil
+		}
+		if resp.Remaining != nil && isFiniteNumber(*resp.Remaining) {
+			return *resp.Remaining, nil
+		}
+	}
+
+	// 4. Fallback to legacy OpenAI /v1/dashboard/billing/subscription + /usage.
+	subURL := fmt.Sprintf("%s/v1/dashboard/billing/subscription", trimmedBase)
+	body, err := GetResponseBody("GET", subURL, channel, authHeaders)
+	if err != nil {
+		if unlimitedKey {
+			return 0, errors.New("上游密钥为无限额模式，请在渠道设置中填写上游用户 ID 与系统访问令牌以查询账户余额")
+		}
+		return 0, err
+	}
+	subscription := OpenAISubscriptionResponse{}
+	if err := common.Unmarshal(body, &subscription); err != nil {
+		return 0, err
+	}
+	if subscription.HardLimitUSD >= unlimitedHardLimitSentinelUSD || (unlimitedKey && subscription.HardLimitUSD <= 0) {
+		return 0, errors.New("上游密钥为无限额模式，请在渠道设置中填写上游用户 ID 与系统访问令牌以查询账户余额")
+	}
+	now := time.Now()
+	startDate := fmt.Sprintf("%s-01", now.Format("2006-01"))
+	endDate := now.Format("2006-01-02")
+	if !subscription.HasPaymentMethod {
+		startDate = now.AddDate(0, 0, -100).Format("2006-01-02")
+	}
+	usageURL := fmt.Sprintf("%s/v1/dashboard/billing/usage?start_date=%s&end_date=%s", trimmedBase, startDate, endDate)
+	body, err = GetResponseBody("GET", usageURL, channel, authHeaders)
+	if err != nil {
+		return 0, err
+	}
+	usage := OpenAIUsageResponse{}
+	if err := common.Unmarshal(body, &usage); err != nil {
+		return 0, err
+	}
+	return subscription.HardLimitUSD - usage.TotalUsage/100, nil
+}
+
 func updateChannelBalance(channel *model.Channel) (float64, error) {
 	baseURL := constant.ChannelBaseURLs[channel.Type]
 	if channel.GetBaseURL() == "" {
@@ -389,34 +541,10 @@ func updateChannelBalance(channel *model.Channel) (float64, error) {
 	default:
 		return 0, errors.New("尚未实现")
 	}
-	url := fmt.Sprintf("%s/v1/dashboard/billing/subscription", baseURL)
-
-	body, err := GetResponseBody("GET", url, channel, GetAuthHeader(channel.Key))
+	balance, err := queryOpenAICompatibleBalance(channel, baseURL)
 	if err != nil {
 		return 0, err
 	}
-	subscription := OpenAISubscriptionResponse{}
-	err = json.Unmarshal(body, &subscription)
-	if err != nil {
-		return 0, err
-	}
-	now := time.Now()
-	startDate := fmt.Sprintf("%s-01", now.Format("2006-01"))
-	endDate := now.Format("2006-01-02")
-	if !subscription.HasPaymentMethod {
-		startDate = now.AddDate(0, 0, -100).Format("2006-01-02")
-	}
-	url = fmt.Sprintf("%s/v1/dashboard/billing/usage?start_date=%s&end_date=%s", baseURL, startDate, endDate)
-	body, err = GetResponseBody("GET", url, channel, GetAuthHeader(channel.Key))
-	if err != nil {
-		return 0, err
-	}
-	usage := OpenAIUsageResponse{}
-	err = json.Unmarshal(body, &usage)
-	if err != nil {
-		return 0, err
-	}
-	balance := subscription.HardLimitUSD - usage.TotalUsage/100
 	channel.UpdateBalance(balance)
 	return balance, nil
 }
