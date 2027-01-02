@@ -16,20 +16,29 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { Megaphone } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { Dialog } from '@/components/dialog'
 import { RichContent } from '@/components/rich-content'
 import { Button } from '@/components/ui/button'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   getAnnouncementKey,
   getAnnouncementPopupKey,
 } from '@/hooks/use-notifications'
 import { useStatus } from '@/hooks/use-status'
+import {
+  ANNOUNCEMENT_PROSE_CLASS_NAME,
+  parseAnnouncementContent,
+} from '@/lib/announcement'
+import { getAnnouncementColorClass } from '@/lib/colors'
 import { formatDateTimeObject } from '@/lib/time'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 import { useNotificationStore } from '@/stores/notification-store'
 
@@ -75,6 +84,11 @@ export function AnnouncementPopup() {
     return getAnnouncementPopupKey(user.id, latestAnnouncement)
   }, [latestAnnouncement, user?.id])
 
+  const parsedContent = useMemo(
+    () => parseAnnouncementContent(latestAnnouncement?.content),
+    [latestAnnouncement?.content]
+  )
+
   const isOpen = Boolean(
     latestAnnouncement && popupKey && !dismissedKeys.includes(popupKey)
   )
@@ -99,6 +113,9 @@ export function AnnouncementPopup() {
     }
   }
 
+  const statusDotClass = getAnnouncementColorClass(latestAnnouncement.type)
+  const hasHeadline = Boolean(parsedContent.headline)
+
   return (
     <Dialog
       open={isOpen}
@@ -107,36 +124,73 @@ export function AnnouncementPopup() {
           handleDismiss()
         }
       }}
-      title={
-        <span className='inline-flex items-center gap-2'>
-          <span className='bg-primary/10 text-primary inline-flex size-7 items-center justify-center rounded-full'>
-            <Megaphone className='size-3.5' aria-hidden='true' />
-          </span>
-          <span>{t('System Notice')}</span>
-        </span>
-      }
-      description={formattedDate}
-      contentClassName='sm:max-w-lg'
-      contentHeight='auto'
-      bodyClassName='space-y-4'
-      footer={
-        <Button type='button' onClick={handleDismiss}>
-          {t('Confirm')}
-        </Button>
-      }
     >
-      <ScrollArea className='max-h-[min(58vh,480px)] pr-3'>
-        <div className='space-y-4'>
-          {latestAnnouncement.content && (
-            <RichContent breaks content={latestAnnouncement.content} />
+      <DialogContent className='border-border/70 bg-popover/95 flex max-h-[min(82vh,640px)] flex-col gap-0 overflow-hidden rounded-2xl border p-0 shadow-2xl ring-0 backdrop-blur-md sm:max-w-[540px]'>
+        <div className='border-border/60 flex-shrink-0 border-b px-6 pt-5 pb-4 pr-12'>
+          {hasHeadline ? (
+            <>
+              <div className='text-muted-foreground flex items-center gap-2 text-xs font-medium'>
+                <span
+                  className={cn('size-2 shrink-0 rounded-full', statusDotClass)}
+                  aria-hidden='true'
+                />
+                <span>{t('System Notice')}</span>
+              </div>
+              <DialogTitle className='text-foreground mt-2 text-[19px] leading-snug font-semibold tracking-tight'>
+                {parsedContent.headline}
+              </DialogTitle>
+            </>
+          ) : (
+            <DialogTitle className='text-foreground flex items-center gap-2.5 text-[18px] leading-snug font-semibold tracking-tight'>
+              <span
+                className={cn('size-2 shrink-0 rounded-full', statusDotClass)}
+                aria-hidden='true'
+              />
+              <span>{t('System Notice')}</span>
+            </DialogTitle>
           )}
-          {latestAnnouncement.extra && (
-            <div className='bg-muted/50 text-muted-foreground rounded-xl px-3.5 py-2.5 text-sm'>
-              <RichContent breaks content={latestAnnouncement.extra} />
-            </div>
-          )}
+          {formattedDate ? (
+            <DialogDescription className='sr-only'>
+              {formattedDate}
+            </DialogDescription>
+          ) : null}
         </div>
-      </ScrollArea>
+
+        <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5'>
+          <div className='space-y-4'>
+            {parsedContent.body && (
+              <RichContent
+                breaks
+                content={parsedContent.body}
+                className={ANNOUNCEMENT_PROSE_CLASS_NAME}
+              />
+            )}
+            {latestAnnouncement.extra && (
+              <div className='border-border/60 text-muted-foreground border-t pt-3.5 text-[13px] leading-relaxed'>
+                <RichContent
+                  breaks
+                  content={latestAnnouncement.extra}
+                  className='text-muted-foreground text-[13px] leading-relaxed [&_code]:rounded [&_code]:border [&_code]:border-border/60 [&_code]:bg-muted/60 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[12px] [&_p]:my-1'
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className='border-border/60 bg-background/50 flex flex-shrink-0 flex-wrap items-center justify-between gap-3 border-t px-6 py-3.5'>
+          <div className='text-muted-foreground text-xs tabular-nums'>
+            {formattedDate ?? ''}
+          </div>
+          <Button
+            type='button'
+            size='sm'
+            className='h-8 min-w-20 rounded-lg px-4'
+            onClick={handleDismiss}
+          >
+            {t('Confirm')}
+          </Button>
+        </div>
+      </DialogContent>
     </Dialog>
   )
 }

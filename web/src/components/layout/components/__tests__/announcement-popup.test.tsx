@@ -273,3 +273,29 @@ test('AnnouncementPopup stays hidden when announcements are disabled or empty', 
   assert.doesNotMatch(document.body.textContent ?? '', /系统公告/)
   await emptyMount.unmount()
 })
+
+test('AnnouncementPopup promotes leading bracketed title to dialog heading without duplicating it in body', async () => {
+  setLoggedInUser(303, 'carol')
+
+  const mount = renderPopup({
+    announcements_enabled: true,
+    announcements: [
+      {
+        id: 9,
+        type: 'default',
+        content: '【线路提速 & 新功能】\n1. 新增直连地址 `https://api.muke.chat/v1`',
+        extra: '价格见模型广场',
+        publishDate: '2026-12-28T08:08:23.000Z',
+      },
+    ],
+  })
+  await mount.mount()
+
+  const heading = document.querySelector('[data-slot="dialog-title"]')
+  assert.equal(heading?.textContent?.trim(), '线路提速 & 新功能')
+  assert.doesNotMatch(document.body.textContent ?? '', /【线路提速 & 新功能】/)
+  assert.match(document.body.textContent ?? '', /新增直连地址/)
+  assert.match(document.body.textContent ?? '', /系统公告/)
+
+  await mount.unmount()
+})
